@@ -7,6 +7,8 @@ using GameAnalyticsSDK;
 
 namespace ZKitSDK
 {
+    public delegate void ZkRewardedAdCallback(bool isSuccess);
+
     // Public API. Startup lives in ZKit.Initialization.cs.
     public partial class ZKit
     {
@@ -14,9 +16,9 @@ namespace ZKitSDK
         public static bool m_IsDebug = false;
         public static bool m_IsInitialized = false;
         public static ZKitObject m_Instance;
-        public static ZkAdHandler m_ZkAdHandler;
+        public static ZkLevelPlay m_ZkLevelPlay;
         public static ZkIAPManager m_IAPManager;
-        // Banner requested before the ad handler existed; shown once LevelPlay finishes initializing.
+        // Banner requested before ZkLevelPlay existed; shown once LevelPlay finishes initializing.
         private static bool m_BannerRequested;
         private static ZKitSettingsScriptableObject m_Settings;
         public static ZKitSettingsScriptableObject Settings
@@ -244,7 +246,7 @@ namespace ZKitSDK
                 return;
             }
 
-            m_ZkAdHandler?.HideBanner();
+            m_ZkLevelPlay?.HideBanner();
         }
 
         public static void ShowBanner()
@@ -259,13 +261,13 @@ namespace ZKitSDK
                 return;
             }
 
-            if (m_ZkAdHandler == null)
+            if (m_ZkLevelPlay == null)
             {
                 m_BannerRequested = true;
                 return;
             }
 
-            m_ZkAdHandler.ShowBanner();
+            m_ZkLevelPlay.ShowBanner();
         }
 
         public static void HideBanner()
@@ -277,12 +279,12 @@ namespace ZKitSDK
 
             m_BannerRequested = false;
 
-            if (!m_IsInitialized || m_ZkAdHandler == null)
+            if (!m_IsInitialized || m_ZkLevelPlay == null)
             {
                 return;
             }
 
-            m_ZkAdHandler.HideBanner();
+            m_ZkLevelPlay.HideBanner();
         }
 
         public static void ShowInterstitial(string placement, UnityAction onSuccess = null)
@@ -293,20 +295,20 @@ namespace ZKitSDK
             }
 
             // Ad handler only exists after LevelPlay finishes initializing; never leave the caller waiting.
-            if (!m_IsInitialized || m_ZkAdHandler == null)
+            if (!m_IsInitialized || m_ZkLevelPlay == null)
             {
                 onSuccess?.Invoke();
                 return;
             }
 
-            m_ZkAdHandler.ShowInterstitial(placement, onSuccess);
+            m_ZkLevelPlay.ShowInterstitial(placement, onSuccess);
         }
 
         public static bool IsRewardedAdReady()
         {
-            if (m_ZkAdHandler == null)
+            if (m_ZkLevelPlay == null)
                 return false;
-            return m_ZkAdHandler.IsRewardedAdReady();
+            return m_ZkLevelPlay.IsRewardedAdReady();
         }
 
         public static void ShowRewardedVideo(string placement, ZkRewardedAdCallback callback)
@@ -324,23 +326,23 @@ namespace ZKitSDK
                 return;
             }
 
-            if (m_ZkAdHandler == null)
+            if (m_ZkLevelPlay == null)
             {
                 callback?.Invoke(false);
                 return;
             }
 
-            m_ZkAdHandler.ShowRewardedVideo(placement, callback);
+            m_ZkLevelPlay.ShowRewardedVideo(placement, callback);
         }
 
         public static float GetBannerAdHeight()
         {
-            if (!m_IsInitialized || m_ZkAdHandler == null)
+            if (!m_IsInitialized || m_ZkLevelPlay == null)
             {
                 return 150f;
             }
 
-            return m_ZkAdHandler.GetBannerHeight();
+            return m_ZkLevelPlay.GetBannerHeight();
         }
 
         #endregion

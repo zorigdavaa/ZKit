@@ -16,7 +16,7 @@ namespace ZKitSDK
     /// Uses the global LevelPlay.OnImpressionDataReady event so it works on every Ads Mediation 9.x version
     /// (on 9.5.0+ that event is deprecated in favour of per-ad events, but still delivered).
     /// The event fires on a background thread, so impressions are queued and sent from the main thread
-    /// by Flush(), which ZkAdHandler calls every frame.
+    /// by Flush(), which ZkLevelPlay calls every frame.
     /// </summary>
     public static class ZkGameAnalyticsILRD
     {

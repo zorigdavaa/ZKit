@@ -213,7 +213,7 @@ Assets/
       ZKit.cs                    <- public API — эндээс эхэл
       ZKit.Initialization.cs     <- эхлүүлэх дараалал (GA/ATT → LevelPlay → ads)
       ZKitObject.cs              <- UGS + GA-г хүлээж, A/B тест эхлүүлээд OnReady дуудна
-      ZkAdHandler.cs             <- LevelPlay зар (banner, interstitial, rewarded)
+      ZkLevelPlay.cs             <- LevelPlay зар (banner, interstitial, rewarded)
       ZkGameAnalyticsILRD.cs     <- LevelPlay ad revenue → GameAnalytics
       ZkGameAnalyticsInitializer.cs <- GameAnalytics + iOS ATT
       ZkIAPManager.cs            <- Unity IAP

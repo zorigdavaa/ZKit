@@ -168,13 +168,13 @@ namespace ZKitSDK
 
         private static void InitializeAds()
         {
-            m_ZkAdHandler = GetOrCreateService<ZkAdHandler>("ZkAdHandler");
-            m_ZkAdHandler.Initialize(m_Settings);
+            m_ZkLevelPlay = GetOrCreateService<ZkLevelPlay>("ZkLevelPlay");
+            m_ZkLevelPlay.Initialize(m_Settings);
 
             if (m_BannerRequested)
             {
                 m_BannerRequested = false;
-                m_ZkAdHandler.ShowBanner();
+                m_ZkLevelPlay.ShowBanner();
             }
         }
 

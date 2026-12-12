@@ -8,14 +8,15 @@ using Unity.Services.LevelPlay;
 
 namespace ZKitSDK
 {
-    public delegate void ZkRewardedAdCallback(bool isSuccess);
-
     /// <summary>
+    /// Ad mediation layer (LevelPlay). To switch mediation, replace this class with one that has the same
+    /// public methods (Initialize, ShowBanner, HideBanner, GetBannerHeight, ShowInterstitial, IsRewardedAdReady,
+    /// ShowRewardedVideo); ZKit.cs calls only those.
     /// LevelPlay banner, interstitial and rewarded ads. Created by ZKit once LevelPlay.Init succeeded.
     /// Sends GameAnalytics ad events, and flushes queued impression-level revenue (ILRD) to GameAnalytics
     /// every frame (see ZkGameAnalyticsILRD). All LevelPlay ad callbacks arrive on the main thread.
     /// </summary>
-    public class ZkAdHandler : MonoBehaviour
+    public class ZkLevelPlay : MonoBehaviour
     {
         // Fallback banner height (dp) before the banner exists. LevelPlayAdSize.BANNER is 320x50.
         private const float BannerHeightDp = 50f;
@@ -77,7 +78,7 @@ namespace ZKitSDK
                 CreateBannerAd();
             }
 
-            Debug.Log("ZK--> init adHandler");
+            Debug.Log("ZK--> init ZkLevelPlay");
 #endif
         }
 
