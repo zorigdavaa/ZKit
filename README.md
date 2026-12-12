@@ -8,7 +8,7 @@ ZKit бол BlackCandy-ийн Unity мобайл тоглоомуудад зор
 | Аналитик, A/B тест, remote config, зарын орлого (ILRD) | GameAnalytics |
 | Худалдан авалт (No Ads болон бусад бүтээгдэхүүн) | Unity IAP 5 (Unity Gaming Services) |
 
-CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, Facebook SDK, In-App Review, FPS event **байхгүй**. Дэлгэрэнгүйг `Assets/io.blackcandy.zkit/CHANGELOG.md`-ээс үз.
+CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, Facebook SDK, In-App Review, FPS event **байхгүй**. Дэлгэрэнгүйг `Assets/ZKit/CHANGELOG.md`-ээс үз.
 
 - Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.0.0**, `ZKit.version`)
 - Namespace `ZKitSDK`, scripting define **`ZKIT`**, цэс **BlackCandy → ZKit**, логийн угтвар `ZK-->`
@@ -40,7 +40,7 @@ CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, Facebook SDK, In-App
 **Window → Package Manager → + → Add package from git URL…**
 
 ```
-https://github.com/blackcandyio/ZKit.git?path=/Assets/io.blackcandy.zkit
+https://github.com/blackcandyio/ZKit.git?path=/Assets/ZKit
 ```
 
 ### 2.2 Preload сцен
@@ -91,7 +91,7 @@ ZKit.NotifyLevelStarted(level);
 ZKit.NotifyLevelCompleted(level);            // 2 дахь аргумент: шалтгаан (заавал биш)
 ZKit.NotifyLevelFailed(level, "timeout");
 
-// --- Banner (доод голд, 320x50)
+// --- Banner (доод голд, 320x50, safe area-г тооцно)
 ZKit.ShowBanner();
 ZKit.HideBanner();
 float h = ZKit.GetBannerAdHeight();          // dp, UI-г banner-т дарагдуулахгүйн тулд
@@ -179,10 +179,11 @@ MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; �
 
 | Талбар | Хаанаас авах |
 |---|---|
-| Use Level Play Placements | Тоглоомын placement нэрүүдийг LevelPlay dashboard-д үүсгэсэн бол асаа (placement capping). Үгүй бол унтраалттай үлдээ |
+| Use Level Play Placements | Тоглоомын placement нэрүүдийг LevelPlay dashboard-д үүсгэсэн бол асаа (placement capping). Banner-т `Banner` нэртэй placement хэрэгтэй. Үгүй бол унтраалттай үлдээ |
 | **Android / iOS** → GameAnalytics Game Key + Secret | GameAnalytics тоглоомын тохиргоо |
 | → LevelPlay App Key | LevelPlay dashboard → Apps |
 | → Banner / Interstitial / Rewarded Ad Unit ID | LevelPlay dashboard → Ad units (платформ бүрт тусдаа) |
+| → Banner / Interstitial / Rewarded Bid Floor | Заавал биш. Хамгийн бага үнэ (USD), `0` = байхгүй. eCPM өсгөж fill бууруулна — dashboard-ийн өгөгдөл гарсны дараа тохируул |
 | → No Ads Product ID | "Remove ads" бүтээгдэхүүний store ID |
 | → Products | Бусад IAP бүтээгдэхүүн (`ZkProduct` asset: *Create → IAP → IAP Product*) |
 | Att Usage Description | iOS ATT цонхонд гарах текст (Apple шалгана) |
@@ -207,7 +208,7 @@ MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; �
 
 ```
 Assets/
-  io.blackcandy.zkit/            <- PACKAGE
+  ZKit/                          <- PACKAGE (io.blackcandy.zkit)
     Runtime/Scripts/
       ZKit.cs                    <- public API — эндээс эхэл
       ZKit.Initialization.cs     <- эхлүүлэх дараалал (GA/ATT → LevelPlay → ads)

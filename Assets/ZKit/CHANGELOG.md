@@ -14,7 +14,9 @@ First ZKit release, forked from CandyKit 2.1.1.
 - iOS: ATT prompt (through GameAnalytics) is answered before `LevelPlay.Init`; `NSUserTrackingUsageDescription` is written to Info.plist on build (`AttUsageDescription` setting).
 - If LevelPlay fails to initialize, the game still starts (without ads) instead of waiting forever.
 - `isDebug: true` turns on LevelPlay adapter logs and opens the LevelPlay Test Suite (replaces the MAX Mediation Debugger). `ZKit.ShowAdsTestSuite()` opens it again.
-- New setting `UseLevelPlayPlacements` (off by default): pass placement names to LevelPlay `ShowAd` and respect dashboard placement capping.
+- New setting `UseLevelPlayPlacements` (off by default): pass placement names to LevelPlay `ShowAd` and respect dashboard placement capping. The banner uses a `Banner` placement.
+- New optional per-platform bid floors: `BannerBidFloor`, `InterstitialBidFloor`, `RewardedBidFloor` (USD, 0 = none).
+- Banner respects the device safe area (notch, home indicator); `GetBannerAdHeight` returns the banner's real size in dp.
 - Names: namespace `ZKitSDK`, class `ZKit`, define `ZKIT`, menu `BlackCandy/ZKit`, log prefix `ZK-->`, PlayerPrefs prefix `Zk`, settings at `Resources/ZKit/ZKitSettings`. All asset GUIDs are new, so ZKit and CandyKit don't clash.
 
 ### Removed

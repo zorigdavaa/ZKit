@@ -20,6 +20,9 @@ MonoBehaviour:
     BannerAdUnitId: 
     InterstitialAdUnitId: 
     RewardedVideoAdUnitId: 
+    BannerBidFloor: 0
+    InterstitialBidFloor: 0
+    RewardedBidFloor: 0
     NoAdsProductID: 
     Products: []
   iOS:
@@ -29,6 +32,9 @@ MonoBehaviour:
     BannerAdUnitId: 
     InterstitialAdUnitId: 
     RewardedVideoAdUnitId: 
+    BannerBidFloor: 0
+    InterstitialBidFloor: 0
+    RewardedBidFloor: 0
     NoAdsProductID: 
     Products: []
   AttUsageDescription: Your data will be used to provide you a better and personalized ad experience.

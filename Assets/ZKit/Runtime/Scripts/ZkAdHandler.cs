@@ -17,13 +17,16 @@ namespace ZKitSDK
     /// </summary>
     public class ZkAdHandler : MonoBehaviour
     {
-        // Size the banner is created with (dp). LevelPlayAdSize.BANNER is 320x50.
+        // Fallback banner height (dp) before the banner exists. LevelPlayAdSize.BANNER is 320x50.
         private const float BannerHeightDp = 50f;
 
         private string bannerAdUnitId;
         private string interstitialAdUnitId;
         private string rewardedVideoAdUnitId;
         private bool m_UsePlacements;
+        private double m_BannerBidFloor;
+        private double m_InterstitialBidFloor;
+        private double m_RewardedBidFloor;
 
         private string currentRewardedAdPlacement = "Rewarded";
         private string currentInterstitialAdPlacement = "Interstitial";
@@ -62,6 +65,9 @@ namespace ZKitSDK
             bannerAdUnitId = platform.BannerAdUnitId;
             interstitialAdUnitId = platform.InterstitialAdUnitId;
             rewardedVideoAdUnitId = platform.RewardedVideoAdUnitId;
+            m_BannerBidFloor = platform.BannerBidFloor;
+            m_InterstitialBidFloor = platform.InterstitialBidFloor;
+            m_RewardedBidFloor = platform.RewardedBidFloor;
             m_UsePlacements = settings != null && settings.UseLevelPlayPlacements;
 
             CreateInterstitialAd();
@@ -117,8 +123,16 @@ namespace ZKitSDK
 
         #region -- Banner --
 
+        /// <summary>Banner height in dp (density-independent pixels, not screen pixels).</summary>
         public float GetBannerHeight()
         {
+#if ZKIT
+            LevelPlayAdSize size = bannerAd?.GetAdSize();
+            if (size != null && size.Height > 0)
+            {
+                return size.Height;
+            }
+#endif
             return BannerHeightDp;
         }
 
@@ -162,10 +176,22 @@ namespace ZKitSDK
             config.SetPosition(LevelPlayBannerPosition.BottomCenter);
             // Load hidden; ShowBanner decides when it is visible. LevelPlay refreshes it after that.
             config.SetDisplayOnLoad(false);
+            // Keep the banner clear of the notch / home indicator.
+            config.SetRespectSafeArea(true);
+            if (m_UsePlacements)
+            {
+                // Needs a "Banner" placement in the LevelPlay dashboard, like every other placement.
+                config.SetPlacementName("Banner");
+            }
+            if (m_BannerBidFloor > 0)
+            {
+                config.SetBidFloor(m_BannerBidFloor);
+            }
 
             bannerAd = new LevelPlayBannerAd(bannerAdUnitId, config.Build());
             bannerAd.OnAdLoaded += OnBannerAdLoadedEvent;
             bannerAd.OnAdLoadFailed += OnBannerAdLoadFailedEvent;
+            bannerAd.OnAdDisplayFailed += OnBannerAdDisplayFailedEvent;
             bannerAd.OnAdClicked += OnBannerAdClickedEvent;
             // Load once for the banner's lifetime; LevelPlay handles refresh and retries.
             bannerAd.LoadAd();
@@ -180,6 +206,7 @@ namespace ZKitSDK
 
             bannerAd.OnAdLoaded -= OnBannerAdLoadedEvent;
             bannerAd.OnAdLoadFailed -= OnBannerAdLoadFailedEvent;
+            bannerAd.OnAdDisplayFailed -= OnBannerAdDisplayFailedEvent;
             bannerAd.OnAdClicked -= OnBannerAdClickedEvent;
             bannerAd.DestroyAd();
             bannerAd = null;
@@ -201,7 +228,12 @@ namespace ZKitSDK
 
         private void OnBannerAdLoadFailedEvent(LevelPlayAdError error)
         {
-            Debug.Log("ZK--> Banner load failed: " + error?.ErrorMessage);
+            Debug.Log("ZK--> Banner load failed: " + error?.ErrorMessage + " Code: " + error?.ErrorCode);
+        }
+
+        private void OnBannerAdDisplayFailedEvent(LevelPlayAdInfo adInfo, LevelPlayAdError error)
+        {
+            Debug.LogWarning("ZK--> Banner display failed: " + error?.ErrorMessage + " Code: " + error?.ErrorCode);
         }
 
         private void OnBannerAdClickedEvent(LevelPlayAdInfo adInfo)
@@ -269,7 +301,12 @@ namespace ZKitSDK
                 return;
             }
 
-            interstitialAd = new LevelPlayInterstitialAd(interstitialAdUnitId);
+            LevelPlayInterstitialAd.Config config = null;
+            if (m_InterstitialBidFloor > 0)
+            {
+                config = new LevelPlayInterstitialAd.Config.Builder().SetBidFloor(m_InterstitialBidFloor).Build();
+            }
+            interstitialAd = new LevelPlayInterstitialAd(interstitialAdUnitId, config);
             interstitialAd.OnAdLoaded += OnInterstitialLoadedEvent;
             interstitialAd.OnAdLoadFailed += OnInterstitialLoadFailedEvent;
             interstitialAd.OnAdDisplayed += OnInterstitialDisplayedEvent;
@@ -289,7 +326,7 @@ namespace ZKitSDK
             // Retry with exponentially higher delays, up to 64 seconds.
             interstitialRetryAttempt++;
             float retryDelay = Mathf.Pow(2, Mathf.Min(6, interstitialRetryAttempt));
-            Debug.Log("ZK--> Interstitial load failed (" + error?.ErrorMessage + "), retry in " + retryDelay + "s");
+            Debug.Log("ZK--> Interstitial load failed (" + error?.ErrorCode + ": " + error?.ErrorMessage + "), retry in " + retryDelay + "s");
             Invoke(nameof(LoadInterstitialAd), retryDelay);
         }
 
@@ -391,7 +428,12 @@ namespace ZKitSDK
                 return;
             }
 
-            rewardedAd = new LevelPlayRewardedAd(rewardedVideoAdUnitId);
+            LevelPlayRewardedAd.Config config = null;
+            if (m_RewardedBidFloor > 0)
+            {
+                config = new LevelPlayRewardedAd.Config.Builder().SetBidFloor(m_RewardedBidFloor).Build();
+            }
+            rewardedAd = new LevelPlayRewardedAd(rewardedVideoAdUnitId, config);
             rewardedAd.OnAdLoaded += OnRewardedAdLoadedEvent;
             rewardedAd.OnAdLoadFailed += OnRewardedAdLoadFailedEvent;
             rewardedAd.OnAdDisplayed += OnRewardedAdDisplayedEvent;
@@ -412,7 +454,7 @@ namespace ZKitSDK
         {
             rewardedVideoRetryAttempt++;
             float retryDelay = Mathf.Pow(2, Mathf.Min(6, rewardedVideoRetryAttempt));
-            Debug.Log("ZK--> Rewarded load failed (" + error?.ErrorMessage + "), retry in " + retryDelay + "s");
+            Debug.Log("ZK--> Rewarded load failed (" + error?.ErrorCode + ": " + error?.ErrorMessage + "), retry in " + retryDelay + "s");
             Invoke(nameof(LoadRewardedAd), retryDelay);
         }
 

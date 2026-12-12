@@ -47,6 +47,11 @@ namespace ZKitSDK
         public string BannerAdUnitId;
         public string InterstitialAdUnitId;
         public string RewardedVideoAdUnitId;
+        [Tooltip("Optional bid floors in USD (minimum accepted bid). 0 = no floor. " +
+                 "Raises eCPM but lowers fill; usually set later, from dashboard data.")]
+        [Min(0)] public double BannerBidFloor;
+        [Min(0)] public double InterstitialBidFloor;
+        [Min(0)] public double RewardedBidFloor;
         [Header("In-App Purchase")]
         public string NoAdsProductID;
         public List<ZkProduct> Products = new List<ZkProduct>();
