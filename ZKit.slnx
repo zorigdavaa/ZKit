@@ -1,0 +1,5 @@
+﻿<Solution>
+  <Project Path="ZKit.Editor.csproj" />
+  <Project Path="ZKit.Runtime.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
+</Solution>
