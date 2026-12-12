@@ -1,3 +1,15 @@
+## [Unreleased]
+### Fixed
+- IAP: a pending purchase that arrived with no `BuyProduct` callback waiting (an order left unconfirmed in an earlier
+  session, an Ask to Buy approved later) was confirmed without a reward. Games now register
+  `ZKit.SetPurchaseHandler(PurchaseGrantHandler)` before `Initialize`: it is called once per transaction for every
+  pending purchase, and the order is confirmed only when it returns true (else it stays pending and is delivered again).
+  Granted transaction IDs are kept in PlayerPrefs (`ZK_IAP_GrantedTransactions`, last 100) so re-delivered orders aren't
+  granted twice. The `BuyProduct` callback only fires for its own product. Without a handler, the old callback flow is
+  kept, but an order with no matching callback is left unconfirmed instead of being confirmed with no reward.
+- IAP: in the Editor `BuyProduct` goes through the purchase handler too. Restored non-consumables are passed to it.
+- IAP: deferred purchases are logged as a warning, not an error.
+
 ## [1.0.0] - 2026-12-12
 First ZKit release, forked from CandyKit 2.1.1.
 

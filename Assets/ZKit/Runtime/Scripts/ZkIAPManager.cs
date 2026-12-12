@@ -20,6 +20,13 @@ namespace ZKitSDK
         private ZKitSettingsScriptableObject m_Settings;
         public delegate void OnPurchaseCompleted(bool success);
         private event OnPurchaseCompleted m_OnPurchaseCompleted;
+        // Product the waiting callback is for: an order for another product (re-delivered, approved later) doesn't fire it.
+        private string m_PendingProductId;
+
+        // Transaction IDs already granted, so an order the store delivers again isn't granted twice.
+        private const string GrantedKey = "ZK_IAP_GrantedTransactions";
+        private const int GrantedMax = 100;
+        private List<string> m_Granted;
         public bool isConnected = false;
 #if zkValidation
         CrossPlatformValidator m_CrossPlatformValidator;
@@ -83,17 +90,100 @@ namespace ZKitSDK
 #endif
         }
 
+        // Every pending order comes here: one just bought, one left unconfirmed in an earlier session, or a deferred
+        // one (Ask to Buy) approved later. It is confirmed only once the reward is granted and saved; otherwise it
+        // stays pending and the store delivers it again on a later launch.
         private void OnPurchasePending(PendingOrder order)
         {
             // Add your validations here before confirming the purchase.
             ValidatePurchaseIfPossible(order);
 
-            BuyNoAds(order.CartOrdered.Items().First().Product.definition.id);
-            m_OnPurchaseCompleted?.Invoke(true);
-            m_OnPurchaseCompleted = null;
-            Debug.Log("ZK IAP--> Reward Granted: " + order.CartOrdered.Items().First().Product.definition.id);
-            // Before confirming the purchase, reward the entitlement to the player.
+            string productId = order.CartOrdered.Items().FirstOrDefault()?.Product?.definition?.id;
+            if (string.IsNullOrEmpty(productId))
+            {
+                Debug.LogError("ZK IAP--> Pending order without a product, left unconfirmed: " + order.Info?.TransactionID);
+                return;
+            }
+
+            if (!Grant(productId, order.Info?.TransactionID))
+            {
+                Debug.LogWarning("ZK IAP--> Not granted, left unconfirmed so the store delivers it again: " + productId);
+                ReportResult(productId, false);
+                return;
+            }
+
+            Debug.Log("ZK IAP--> Reward Granted: " + productId);
+            ReportResult(productId, true);   // legacy games (no PurchaseHandler) grant in this callback
             controller.ConfirmPurchase(order);
+        }
+
+        // Gives the reward for one transaction, once. True when it is granted (now or earlier).
+        private bool Grant(string productId, string transactionId)
+        {
+            if (WasGranted(transactionId))
+            {
+                Debug.Log("ZK IAP--> Already granted: " + productId + " (" + transactionId + ")");
+                return true;
+            }
+
+            bool granted;
+            if (IsNoAdsProduct(productId))
+            {
+                BuyNoAds(productId);
+                granted = true;
+            }
+            else if (ZKit.PurchaseHandler != null)
+            {
+                try
+                {
+                    granted = ZKit.PurchaseHandler(productId, transactionId);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError("ZK IAP--> PurchaseHandler failed for " + productId + ": " + ex);
+                    granted = false;
+                }
+            }
+            else
+            {
+                // Legacy: the BuyProduct callback grants. With no callback waiting for this product nothing would.
+                granted = m_OnPurchaseCompleted != null && m_PendingProductId == productId;
+            }
+
+            if (granted) RememberGranted(transactionId);
+            return granted;
+        }
+
+        // Fires the waiting BuyProduct callback if it is for this product (null = any).
+        private void ReportResult(string productId, bool success)
+        {
+            if (m_OnPurchaseCompleted == null) return;
+            if (productId != null && m_PendingProductId != null && productId != m_PendingProductId) return;
+            var callback = m_OnPurchaseCompleted;
+            m_OnPurchaseCompleted = null;
+            m_PendingProductId = null;
+            callback.Invoke(success);
+        }
+
+        private List<string> GrantedList =>
+            m_Granted ??= new List<string>(PlayerPrefs.GetString(GrantedKey, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
+
+        private bool WasGranted(string transactionId) =>
+            !string.IsNullOrEmpty(transactionId) && GrantedList.Contains(transactionId);
+
+        private void RememberGranted(string transactionId)
+        {
+            if (string.IsNullOrEmpty(transactionId) || GrantedList.Contains(transactionId)) return;
+            GrantedList.Add(transactionId);
+            while (GrantedList.Count > GrantedMax) GrantedList.RemoveAt(0);
+            PlayerPrefs.SetString(GrantedKey, string.Join("\n", GrantedList));
+            PlayerPrefs.Save();
+        }
+
+        private bool IsNoAdsProduct(string productId)
+        {
+            var platform = Application.platform == RuntimePlatform.IPhonePlayer ? m_Settings.iOS : m_Settings.Android;
+            return platform != null && !string.IsNullOrEmpty(platform.NoAdsProductID) && productId == platform.NoAdsProductID;
         }
         void OnPurchaseConfirmed(Order order)
         {
@@ -111,8 +201,7 @@ namespace ZKitSDK
         }
         private void OnPurchFailed(FailedOrder order)
         {
-            m_OnPurchaseCompleted?.Invoke(false);
-            m_OnPurchaseCompleted = null;
+            ReportResult(order.CartOrdered?.Items().FirstOrDefault()?.Product?.definition?.id, false);
             Debug.LogError("ZK IAP--> Purchase Failed" + order.Info);
         }
 
@@ -130,9 +219,16 @@ namespace ZKitSDK
             {
                 foreach (var item in order.CartOrdered.Items())
                 {
-                    if (item?.Product?.definition != null)
+                    var definition = item?.Product?.definition;
+                    if (definition == null) continue;
+                    if (IsNoAdsProduct(definition.id))
                     {
-                        BuyNoAds(item.Product.definition.id);
+                        BuyNoAds(definition.id);
+                    }
+                    else if (definition.type == ProductType.NonConsumable && ZKit.PurchaseHandler != null)
+                    {
+                        // Restore: owned non-consumables go through the game's handler (once per transaction).
+                        Grant(definition.id, order.Info?.TransactionID);
                     }
                 }
             }
@@ -140,7 +236,9 @@ namespace ZKitSDK
 
         private void OnPurchaseDeferred(DeferredOrder order)
         {
-            Debug.LogError("ZK IAP--> Purchase Deferred" + order.Info);
+            // Waiting for approval (Ask to Buy, pending payment). Not granted now: if it is approved, the store
+            // delivers it through OnPurchasePending, even in a later session.
+            Debug.LogWarning("ZK IAP--> Purchase deferred, waiting for approval: " + order.Info?.TransactionID);
         }
 
         private void OnProdFetchFail(ProductFetchFailed failed)
@@ -226,6 +324,7 @@ namespace ZKitSDK
         public void RestorePurchase()
         {
             m_OnPurchaseCompleted = null;
+            m_PendingProductId = null;
             Debug.Log("ZK IAP--> RestorePurchase");
             controller.RestoreTransactions(OnRestore);
         }
@@ -306,6 +405,7 @@ namespace ZKitSDK
         public void OnPurchaseClicked(string productId, OnPurchaseCompleted onPurchaseCompleted)
         {
             m_OnPurchaseCompleted = null;
+            m_PendingProductId = null;
             if (productId == null)
             {
                 Debug.LogError("ZK IAP--> productId is null");
@@ -342,6 +442,7 @@ namespace ZKitSDK
             }
 
             m_OnPurchaseCompleted = onPurchaseCompleted;
+            m_PendingProductId = productId;
             controller.PurchaseProduct(product);
         }
 

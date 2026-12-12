@@ -156,6 +156,25 @@ namespace ZKitSDK
 
         #region -- In-app purchases --
 
+        /// <summary>
+        /// Gives the player what <paramref name="productId"/> buys and saves it. Return true once it is granted
+        /// (ZKit then confirms the purchase with the store), false if it can't be (the purchase stays unconfirmed and
+        /// the store delivers it again on a later launch).
+        /// </summary>
+        public delegate bool PurchaseGrantHandler(string productId, string transactionId);
+
+        /// The game's grant handler (see <see cref="SetPurchaseHandler"/>). Null = legacy: the BuyProduct callback grants.
+        public static PurchaseGrantHandler PurchaseHandler { get; private set; }
+
+        /// <summary>
+        /// Registers the game's grant handler. Set it before <see cref="Initialize"/>: the store can deliver a purchase
+        /// left unconfirmed in an earlier session as soon as it connects. ZKit calls it once per transaction (re-delivered
+        /// orders are recognized by transaction ID) for every pending purchase, including ones no BuyProduct call
+        /// is waiting for (an unconfirmed order from an earlier session, an Ask to Buy approved later).
+        /// The BuyProduct callback then only reports the result, for UI.
+        /// </summary>
+        public static void SetPurchaseHandler(PurchaseGrantHandler handler) => PurchaseHandler = handler;
+
         public static void BuyNoAds(ZkIAPManager.OnPurchaseCompleted onPurchaseCompleted)
         {
             if (m_IsDebug)
@@ -180,7 +199,9 @@ namespace ZKitSDK
                 Debug.Log("ZK--> Buy Product: " + productId);
             }
 #if UNITY_EDITOR
-            onPurchaseCompleted(true);
+            // No store in the Editor: every purchase succeeds, granted through the handler like a real one.
+            bool granted = PurchaseHandler == null || PurchaseHandler(productId, "editor_" + Guid.NewGuid().ToString("N"));
+            onPurchaseCompleted?.Invoke(granted);
 #else
 
             if (m_IAPManager == null || !m_IAPManager.IsInitialized())
