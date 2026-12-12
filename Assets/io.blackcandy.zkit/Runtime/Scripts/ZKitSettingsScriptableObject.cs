@@ -1,0 +1,54 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace ZKitSDK
+{
+    [CreateAssetMenu(fileName = "ZKitSettings", menuName = "ZKit/ZKitSettings", order = 1)]
+    public class ZKitSettingsScriptableObject : ScriptableObject
+    {
+        void OnValidate()
+        {
+            if (AbTestKey != null && AbTestKey.Length > 15)
+            {
+                Debug.LogError("AbTestKey must be max 15 characters!");
+                AbTestKey = AbTestKey.Substring(0, 15);
+            }
+        }
+
+        [Header("LevelPlay")]
+        [Tooltip("Pass the game's placement names to LevelPlay ShowAd (enables dashboard placement capping). " +
+                 "Turn on only when every placement name the game uses is created in the LevelPlay dashboard. " +
+                 "Placement names always go to GameAnalytics ad events either way.")]
+        public bool UseLevelPlayPlacements = false;
+        [Space]
+        public ZkSettingsType Android;
+        public ZkSettingsType iOS;
+
+        [Header("iOS App Tracking Transparency")]
+        [Tooltip("Shown in the iOS ATT prompt (NSUserTrackingUsageDescription). Written to Info.plist on build.")]
+        public string AttUsageDescription = "Your data will be used to provide you a better and personalized ad experience.";
+
+        [Header("AB Testing")]
+        public string AbTestKey = "button_color";
+        public List<string> ABTestValues = new List<string>() { "control", "variant" };
+        [Tooltip("Show the hidden A/B QA menu (tap the top-right corner 10 times) in release builds too. " +
+                 "It is always available in development builds and the Editor, if the preload scene has an IABTestManager.")]
+        public bool EnableAbTestQaMenu = false;
+    }
+
+    [System.Serializable]
+    public class ZkSettingsType
+    {
+        [Header("Game Analytics")]
+        public string GameAnalyticsGameKey;
+        public string GameAnalyticsGameSecret;
+        [Header("LevelPlay")]
+        public string LevelPlayAppKey;
+        public string BannerAdUnitId;
+        public string InterstitialAdUnitId;
+        public string RewardedVideoAdUnitId;
+        [Header("In-App Purchase")]
+        public string NoAdsProductID;
+        public List<ZkProduct> Products = new List<ZkProduct>();
+    }
+}

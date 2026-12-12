@@ -1,0 +1,15 @@
+{
+  "name": "io.blackcandy.zkit",
+  "version": "1.0.0",
+  "displayName": "ZKit",
+  "description": "ZKit publishing framework: LevelPlay ads, GameAnalytics, A/B tests and Unity IAP.",
+  "unity": "6000.0",
+  "author": {
+    "name": "Zorigdavaa Ganbold",
+    "url": "https://github.com/zorigdavaa"
+  },
+  "dependencies": {
+    "com.unity.purchasing": "5.4.4",
+    "com.unity.ugui": "2.0.0"
+  }
+}

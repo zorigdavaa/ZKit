@@ -1,0 +1,11 @@
+{
+  "name": "ZKit.Editor",
+  "references": [
+    "ZKit.Runtime",
+    "GameAnalyticsSDK"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

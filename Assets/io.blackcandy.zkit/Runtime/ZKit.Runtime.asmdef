@@ -1,0 +1,18 @@
+{
+  "name": "ZKit.Runtime",
+  "rootNamespace": "ZKitSDK",
+  "references": [
+    "Unity.Purchasing",
+    "Unity.Purchasing.Security",
+    "Unity.Purchasing.SecurityCore",
+    "UnityEngine.Purchasing.SecurityStub",
+    "Unity.TextMeshPro",
+    "Unity.Services.Core.Environments",
+    "Unity.Services.Core",
+    "GameAnalyticsSDK",
+    "Unity.LevelPlay"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "autoReferenced": true
+}

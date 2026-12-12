@@ -1,0 +1,249 @@
+# ZKit — Хөгжүүлэгчийн заавар
+
+ZKit бол BlackCandy-ийн Unity мобайл тоглоомуудад зориулсан **дотоод publishing SDK** юм (CandyKit 2.1.1-ээс салгаж хийсэн, хөнгөн хувилбар). Тоглоомд хэрэгтэй үйлчилгээг нэг `ZKit.Initialize` дуудлагаар асаана:
+
+| Хэсэг | Үйлчилгээ |
+|---|---|
+| Зар (banner, interstitial, rewarded) | Unity LevelPlay (Ads Mediation) |
+| Аналитик, A/B тест, remote config, зарын орлого (ILRD) | GameAnalytics |
+| Худалдан авалт (No Ads болон бусад бүтээгдэхүүн) | Unity IAP 5 (Unity Gaming Services) |
+
+CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, Facebook SDK, In-App Review, FPS event **байхгүй**. Дэлгэрэнгүйг `Assets/io.blackcandy.zkit/CHANGELOG.md`-ээс үз.
+
+- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.0.0**, `ZKit.version`)
+- Namespace `ZKitSDK`, scripting define **`ZKIT`**, цэс **BlackCandy → ZKit**, логийн угтвар `ZK-->`
+- Unity: **6000.0** ба түүнээс дээш (энэ репо 6000.0.84f1 дээр байна)
+- Платформ: Android, iOS
+
+---
+
+## 1. Хэн юу хийх вэ
+
+| Ажил | Хөгжүүлэгч | Release master |
+|---|:---:|:---:|
+| ZKit-ийг тоглоомд суулгах | ✅ | |
+| Тоглоомын кодонд `ZKit.ShowRewardedVideo`, `ShowInterstitial`, level event зэргийг бичих | ✅ | |
+| Preload сцен хийх (`ZKit.Initialize`) | ✅ | |
+| Гуравдагч талын SDK-нуудыг суулгах (*Install Packages*) | | ✅ |
+| **ZKit Settings** бөглөх (түлхүүр, app key, ad unit ID, product ID) | | ✅ |
+| *Setup Credentials* ажиллуулах, Unity Cloud холбох, LevelPlay adapter суулгах | | ✅ |
+| Store-д гаргах build хийх | | ✅ |
+
+> **Хөгжүүлэгч ZKit Settings-ийг бөглөхгүй, засахгүй.** Түлхүүр, ID-уудыг зөвхөн release master оруулна.
+
+---
+
+## 2. Хөгжүүлэгчид
+
+### 2.1 Суулгах
+
+**Window → Package Manager → + → Add package from git URL…**
+
+```
+https://github.com/blackcandyio/ZKit.git?path=/Assets/io.blackcandy.zkit
+```
+
+### 2.2 Preload сцен
+
+Тоглоомын хамгийн эхний сцен (build index 0) нь зөвхөн ZKit-ийг асаагаад, дараа нь тоглоомын сцен рүү шилжинэ. Жишээ: `Assets/Demo/DemoPreload.unity`.
+
+```csharp
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using ZKitSDK;
+
+public class Preload : MonoBehaviour
+{
+    void Start()
+    {
+        // isDebug: true => "ZK-->" лог нэмэгдэж, LevelPlay Test Suite нээгдэнэ
+        ZKit.Initialize(OnReady, isDebug: false);
+    }
+
+    void OnReady()
+    {
+        SceneManager.LoadScene("Game");
+    }
+}
+```
+
+`Initialize`-г нэг л удаа дуудна. Эхлэх дараалал:
+
+1. GameAnalytics асна. **iOS дээр эхлээд ATT (App Tracking Transparency) цонх гарна**, хэрэглэгч хариулсны дараа үргэлжилнэ.
+2. LevelPlay асна. Амжилттай бол зарууд ачаалж эхэлнэ.
+3. Unity Gaming Services → IAP зэрэгцээд асна.
+
+`OnReady` хэзээ дуудагдах вэ:
+
+- **Төхөөрөмж дээр:** LevelPlay асаж дууссаны (амжилттай ч, алдаатай ч) дараа, Unity Gaming Services эхлэлтээ дуусгаж, GameAnalytics remote config бэлэн болоход. **Хугацааны хязгаар байхгүй:** интернэтгүйгээр анх нээхэд холболт орж ирэх хүртэл preload дээр хүлээнэ. 5 секунд тутам `ZK--> Still waiting (...)` лог гарна.
+- **LevelPlay алдаатай эхэлбэл** (интернэтгүй, app key буруу) тоглоом **заргүйгээр** эхэлнэ — гацахгүй.
+- **Editor дээр:** LevelPlay-г хүлээлгүй 2 секундын дараа.
+
+> `ZKIT` define нэмэгдэхээс өмнө Editor болон төхөөрөмж дээр `OnReady` 2 секундын дараа дуудагдах боловч зар, худалдан авалт, аналитик ажиллахгүй.
+
+### 2.3 Тоглоомын кодонд бичих зүйлс
+
+```csharp
+using ZKitSDK;
+
+// --- Level (GameAnalytics). level_001 гэх мэтээр бүртгэгдэнэ
+ZKit.NotifyLevelStarted(level);
+ZKit.NotifyLevelCompleted(level);            // 2 дахь аргумент: шалтгаан (заавал биш)
+ZKit.NotifyLevelFailed(level, "timeout");
+
+// --- Banner (доод голд, 320x50)
+ZKit.ShowBanner();
+ZKit.HideBanner();
+float h = ZKit.GetBannerAdHeight();          // dp, UI-г banner-т дарагдуулахгүйн тулд
+
+// --- Interstitial (placement нэр GameAnalytics-д харагдана)
+ZKit.ShowInterstitial("level_end", () => { /* үргэлжлүүлэх */ });
+
+// --- Rewarded
+if (ZKit.IsRewardedAdReady())
+{
+    ZKit.ShowRewardedVideo("double_coins", success =>
+    {
+        if (success) GiveReward();
+    });
+}
+
+// --- Худалдан авалт
+ZKit.BuyNoAds(success => { if (success) RefreshShopUI(); });
+ZKit.BuyProduct("com.company.game.coins100", success => { ... });
+ZKit.RestorePurchase();                      // iOS дээр Restore товч заавал байх ёстой (Apple-ийн шаардлага)
+bool noAds = ZKit.IsNoAds();
+
+// --- Бусад
+int days = ZKit.GetDaySinceInstall();
+```
+
+### 2.4 Заавал мэдэх ёстой зүйлс
+
+- **Rewarded:** callback зар бүрт яг нэг удаа дуудагдана. Зар бэлэн биш бол шууд `false`. Тоглогч дуустал үзэлгүй хаавал `false`. Товчоо идэвхгүй болгохын тулд `IsRewardedAdReady()`-г ашигла.
+- **Interstitial:** `onSuccess` **үргэлж** дуудагдана: зар хаагдсаны дараа, эсвэл зар бэлэн биш, No Ads худалдаж авсан, SDK бэлэн болоогүй үед шууд.
+- **No Ads:** худалдаж авсны дараа interstitial болон banner зогсоно. Rewarded ажилласаар байна.
+- **Restore:** No Ads-ийг зөвхөн тухайн хэрэглэгч үнэхээр худалдаж авсан бол сэргээнэ.
+- **`Initialize`-ээс өмнө:** `ShowRewardedVideo`, `BuyNoAds` Editor дээр `true`, төхөөрөмж дээр `false`. `ShowInterstitial` `onSuccess`-ийг шууд дуудна.
+- **LevelPlay асахаас өмнө:** `ShowBanner` дуудсан бол LevelPlay бэлэн болмогц banner гарна.
+- **Editor дээр:** `BuyProduct` үргэлж амжилттай. LevelPlay Editor дээр mock зар үзүүлнэ — **зөвхөн build target Android эсвэл iOS байхад**.
+
+### 2.5 A/B тест
+
+A/B тест ажиллуулах бол `IABTestManager`-ийг хэрэгжүүлсэн компонентыг **preload сцендээ тусдаа GameObject** дээр нэмнэ. Жишээ: `Runtime/Scripts/ZKAbTestManagerExample.cs`.
+
+```csharp
+public class MyAbTests : MonoBehaviour, IABTestManager
+{
+    public static ABTest ShopLayout = new ABTest("shop_layout", "var_b");
+    public static ABTest Difficulty = new ABTest("difficulty", new List<string> { "easy", "hard" });
+
+    public void Initialize()   // OnReady-ээс өмнө нэг удаа дуудагдана
+    {
+        ShopLayout.InitWithGA();
+        Difficulty.InitWithGA();
+    }
+}
+
+// Тоглоомын кодонд (OnReady-ээс хойш)
+if (MyAbTests.ShopLayout.IsControlGroup) { ... } else { ... }
+MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; байхгүй бол null
+```
+
+- Preload сцен дээр `IABTestManager` байхгүй бол `ZKit.AbTest` нь `null` — алдаа биш.
+- `InitWithGA()`: GameAnalytics Remote Config-оос утга авна. Key алга бол **`control`**.
+- `InitWithZK()`: QA цэсээр сонгосон хувилбар, эс бөгөөс Settings дахь `AB Test Key`-ийн GameAnalytics утга.
+- **QA цэс:** preload сцен дээр `IABTestManager` байвал ZKit автоматаар үүсгэнэ. Development build/Editor дээр үргэлж, release дээр `Enable Ab Test Qa Menu` асаавал. Баруун дээд буланд 10 удаа дарж нээнэ; сонголт аппыг дахин эхлүүлсний дараа хэрэгжинэ.
+
+---
+
+## 3. Release master-т
+
+### 3.1 Гуравдагч талын SDK суулгах
+
+Цэс: **BlackCandy → ZKit → Install Packages**
+
+1. External Dependency Manager (Google)
+2. GameAnalytics SDK
+3. Ads Mediation (LevelPlay) — `com.unity.services.levelplay`, Unity registry-ээс
+
+- Editor-оо хаалгүй хүлээ — reload болсны дараа installer өөрөө үргэлжилнэ.
+- Бүгд суусны дараа Standalone, Android, iOS-д **`ZKIT`** define нэмэгдэнэ.
+- Дараа нь **Ads Mediation → Network Manager**-ээс хэрэгтэй ad network adapter-уудыг суулга.
+- AdMob adapter ашиглавал: **Ads Mediation → Developer Settings → LevelPlay Mediation Settings**-д AdMob app key оруул.
+- Android 13+: мөн тэр цонхонд **Declare AD_ID Permission**-ийг асаа.
+
+### 3.2 ZKit Settings бөглөх
+
+Цэс: **BlackCandy → ZKit → Settings** (`Assets/Resources/ZKit/ZKitSettings.asset`).
+
+| Талбар | Хаанаас авах |
+|---|---|
+| Use Level Play Placements | Тоглоомын placement нэрүүдийг LevelPlay dashboard-д үүсгэсэн бол асаа (placement capping). Үгүй бол унтраалттай үлдээ |
+| **Android / iOS** → GameAnalytics Game Key + Secret | GameAnalytics тоглоомын тохиргоо |
+| → LevelPlay App Key | LevelPlay dashboard → Apps |
+| → Banner / Interstitial / Rewarded Ad Unit ID | LevelPlay dashboard → Ad units (платформ бүрт тусдаа) |
+| → No Ads Product ID | "Remove ads" бүтээгдэхүүний store ID |
+| → Products | Бусад IAP бүтээгдэхүүн (`ZkProduct` asset: *Create → IAP → IAP Product*) |
+| Att Usage Description | iOS ATT цонхонд гарах текст (Apple шалгана) |
+| AB Test Key / AB Test Values | Remote config key (≤15 тэмдэгт) ба QA-д сонгох хувилбарууд |
+| Enable Ab Test Qa Menu | Release build дээр ч A/B QA цэсийг харуулах |
+
+Дараа нь **BlackCandy → ZKit → Setup Credentials** — GameAnalytics түлхүүрийг GameAnalytics-ийн тохиргоо руу хуулна. **Түлхүүр өөрчлөх бүрт дахин ажиллуул.**
+
+Мөн: **Edit → Project Settings → Services**-ээс Unity Cloud project-той холбоно (IAP-д хэрэгтэй).
+
+### 3.3 Build хийх
+
+- `ZKIT` нь **Project Settings → Player → Scripting Define Symbols**-д байгаа эсэхийг шалга.
+- **Android:** **Assets → External Dependency Manager → Android Resolver → Force Resolve**. Store-д IL2CPP + ARM64.
+- **iOS:** CocoaPods ашигладаг тул `.xcworkspace`-ийг нээнэ. `NSUserTrackingUsageDescription` Info.plist-д автоматаар нэмэгдэнэ. `SKAdNetworkItems` байгаа эсэхийг шалга.
+- Гаргахаасаа өмнө `isDebug: true`-гээр Development build хийж, **LevelPlay Test Suite**-ээр бүх network ажиллаж байгааг шалга. Release build-д `isDebug: false` байх ёстой.
+- GDPR/CCPA consent ZKit-д ороогүй. Шаардлагатай бол `LevelPlayPrivacySettings`-ийг `ZKit.Initialize`-ээс өмнө тоглоомын кодонд тохируул.
+
+---
+
+## 4. ZKit-ийг өөрийг нь хөгжүүлэх (SDK maintainer)
+
+```
+Assets/
+  io.blackcandy.zkit/            <- PACKAGE
+    Runtime/Scripts/
+      ZKit.cs                    <- public API — эндээс эхэл
+      ZKit.Initialization.cs     <- эхлүүлэх дараалал (GA/ATT → LevelPlay → ads)
+      ZKitObject.cs              <- UGS + GA-г хүлээж, A/B тест эхлүүлээд OnReady дуудна
+      ZkAdHandler.cs             <- LevelPlay зар (banner, interstitial, rewarded)
+      ZkGameAnalyticsILRD.cs     <- LevelPlay ad revenue → GameAnalytics
+      ZkGameAnalyticsInitializer.cs <- GameAnalytics + iOS ATT
+      ZkIAPManager.cs            <- Unity IAP
+      IABTestManager.cs, ABTest.cs, ZKAbTestManagerExample.cs, ZkAbTestQaMenu.cs, ABTestButton.cs
+      ZKitSettingsScriptableObject.cs
+    Runtime/Resources/ZKit/ABTestTester.prefab
+    Editor/Scripts/
+      ZKInstaller.cs             <- "Install Packages"
+      ZKitSettings.cs            <- "Settings" / "Setup Credentials"
+      ZKitOnImport.cs            <- ZKIT define нэмнэ
+      PostProcessorBuild.cs      <- iOS Info.plist (ATT текст)
+  Demo/                          <- жишээ сцен
+  Resources/ZKit/ZKitSettings.asset   <- энэ тест төслийн тохиргоо (хоосон)
+```
+
+1. Репог **Unity 6000.0.84f1**-ээр нээнэ.
+2. **BlackCandy → ZKit → Install Packages** ажиллуулна (энэ репод SDK-ууд суугаагүй, `ZKIT` define хоосон).
+3. Build target-ийг Android/iOS болгоод `Assets/Demo/DemoPreload.unity`-г Play.
+4. SDK-ийн дуудлага бүрийг `#if ZKIT` дотор хийнэ. Логт `ZK-->` угтвар.
+5. Хувилбар гаргахдаа `package.json` болон `ZKit.version`-ийг **хоёуланд** нь өөрчилж, `CHANGELOG.md`-д бичээд tag тавина (`v1.0.1`).
+
+---
+
+## 5. Асуудал шийдэх
+
+| Асуудал | Шалтгаан / шийдэл |
+|---|---|
+| `OnReady` дуудагдахгүй | `ZK--> Still waiting` логийг хар. GameAnalytics remote config ирээгүй бол интернэт болон GA түлхүүрийг шалга. |
+| Зар гарахгүй | `ZKIT` алга; LevelPlay App Key / ad unit ID буруу; adapter суугаагүй. `ZK--> LevelPlay init failed` логийг хар. `isDebug: true`-гээр Test Suite нээ. |
+| Editor дээр mock зар гарахгүй | Build target Standalone байна — Android эсвэл iOS болго. |
+| `GameAnalyticsSDK`, `Unity.Services.LevelPlay`-тэй холбоотой compile алдаа | `ZKIT` байгаа ч SDK дутуу. *Install Packages* ажиллуул. |
+| Төхөөрөмж дээр худалдан авалт амжилтгүй | Unity Cloud-тэй холбогдоогүй; product ID таарахгүй; test track/sandbox tester алга. |
+| iOS дээр апп эхлэхэд унана | Info.plist-д `NSUserTrackingUsageDescription` алга — build log-д `ZK--> Added NSUserTrackingUsageDescription` байгаа эсэхийг шалга. |
+| Android build-д duplicate class / AAR дутуу | Android Resolver → Force Resolve. |
