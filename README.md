@@ -7,9 +7,9 @@ ZKit бол BlackCandy-ийн Unity мобайл тоглоомуудад зор
 | Зар (banner, interstitial, rewarded) | Unity LevelPlay (Ads Mediation) |
 | Аналитик, A/B тест, remote config, зарын орлого (ILRD) | GameAnalytics |
 | Худалдан авалт (No Ads болон бусад бүтээгдэхүүн) | Unity IAP 5 (Unity Gaming Services) |
-| Meta (Facebook) app event, install attribution | Facebook SDK 18 (UPM package `io.blackcandy.facebook-sdk`) |
+| Meta (Facebook) app event, install attribution | Facebook SDK 18 (`Assets/FacebookSDK`) |
 
-CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, In-App Review, FPS event **байхгүй**. Facebook SDK `.unitypackage` биш UPM package-аар суудаг. Дэлгэрэнгүйг `Assets/ZKit/CHANGELOG.md`-ээс үз.
+CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, In-App Review, FPS event **байхгүй**. Дэлгэрэнгүйг `Assets/ZKit/CHANGELOG.md`-ээс үз.
 
 - Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.0.0**, `ZKit.version`)
 - Namespace `ZKitSDK`, scripting define **`ZKIT`**, цэс **BlackCandy → ZKit**, логийн угтвар `ZK-->`
@@ -166,13 +166,13 @@ MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; �
 
 1. External Dependency Manager (Google)
 2. GameAnalytics SDK
-3. Facebook SDK — `io.blackcandy.facebook-sdk`, энэ репоны `Packages/` хавтсаас (git URL)
+3. Facebook SDK — `.unitypackage` татаж `Assets/FacebookSDK`-д import хийнэ (CandyKit-тэй адил)
 4. Ads Mediation (LevelPlay) — `com.unity.services.levelplay`, Unity registry-ээс
 
 - Editor-оо хаалгүй хүлээ — reload болсны дараа installer өөрөө үргэлжилнэ.
 - Бүгд суусны дараа Standalone, Android, iOS-д **`ZKIT`** define нэмэгдэнэ.
 - Дараа нь **Ads Mediation → Network Manager**-ээс хэрэгтэй ad network adapter-уудыг суулга.
-- Тоглоомд хуучин `Assets/FacebookSDK` (unitypackage) байвал эхлээд устга — **`Assets/FacebookSDK/SDK/Resources/FacebookSettings.asset`-ийг үлдээ**. Хоёулаа байвал duplicate assembly / GUID алдаа гарна.
+- `Assets/FacebookSDK` аль хэдийн байвал Facebook-ийг алгасна (дахин татахгүй).
 - AdMob adapter ашиглавал: **Ads Mediation → Developer Settings → LevelPlay Mediation Settings**-д AdMob app key оруул.
 - Android 13+: мөн тэр цонхонд **Declare AD_ID Permission**-ийг асаа.
 
@@ -218,7 +218,7 @@ Assets/
       ZKit.Initialization.cs     <- эхлүүлэх дараалал (GA/ATT → LevelPlay → ads)
       ZKitObject.cs              <- UGS + GA-г хүлээж, A/B тест эхлүүлээд OnReady дуудна
       ZkLevelPlay.cs             <- LevelPlay зар (banner, interstitial, rewarded)
-      ZkFacebook.cs              <- FB.Init + ActivateApp (`ZKIT_FACEBOOK` үед)
+      ZkFacebook.cs              <- FB.Init + ActivateApp
       ZkGameAnalyticsILRD.cs     <- LevelPlay ad revenue → GameAnalytics
       ZkGameAnalyticsInitializer.cs <- GameAnalytics + iOS ATT
       ZkIAPManager.cs            <- Unity IAP
@@ -231,15 +231,13 @@ Assets/
       ZKitOnImport.cs            <- ZKIT define нэмнэ
       PostProcessorBuild.cs      <- iOS Info.plist (ATT текст)
   Demo/                          <- жишээ сцен
-Packages/
-  io.blackcandy.facebook-sdk/    <- Facebook SDK 18.0.0 UPM package (өөрийн README-тэй)
   Resources/ZKit/ZKitSettings.asset   <- энэ тест төслийн тохиргоо (хоосон)
 ```
 
 1. Репог **Unity 6000.0.84f1**-ээр нээнэ.
 2. **BlackCandy → ZKit → Install Packages** ажиллуулна (энэ репод SDK-ууд суугаагүй, `ZKIT` define хоосон).
 3. Build target-ийг Android/iOS болгоод `Assets/Demo/DemoPreload.unity`-г Play.
-4. SDK-ийн дуудлага бүрийг `#if ZKIT` дотор хийнэ (Facebook-ийнх `#if ZKIT && ZKIT_FACEBOOK` — package суусан үед asmdef өөрөө тодорхойлно). Логт `ZK-->` угтвар.
+4. SDK-ийн дуудлага бүрийг `#if ZKIT` дотор хийнэ. Логт `ZK-->` угтвар.
 5. Хувилбар гаргахдаа `package.json` болон `ZKit.version`-ийг **хоёуланд** нь өөрчилж, `CHANGELOG.md`-д бичээд tag тавина (`v1.0.1`).
 
 ---
@@ -255,5 +253,4 @@ Packages/
 | Төхөөрөмж дээр худалдан авалт амжилтгүй | Unity Cloud-тэй холбогдоогүй; product ID таарахгүй; test track/sandbox tester алга. |
 | iOS дээр апп эхлэхэд унана | Info.plist-д `NSUserTrackingUsageDescription` алга — build log-д `ZK--> Added NSUserTrackingUsageDescription` байгаа эсэхийг шалга. |
 | Android build-д duplicate class / AAR дутуу | Android Resolver → Force Resolve. |
-| `Facebook.Unity` давхардсан assembly / GUID алдаа | Хуучин `Assets/FacebookSDK` үлдсэн. `SDK/Resources/FacebookSettings.asset`-аас бусдыг устга. |
 | `ZK--> Facebook failed to initialize` | Setup Credentials ажиллуулаагүй, эсвэл App ID / Client Token буруу. |

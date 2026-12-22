@@ -111,7 +111,7 @@ namespace ZKitSDK
 
         private static void InitializeFacebook()
         {
-#if ZKIT && ZKIT_FACEBOOK
+#if ZKIT
             GetOrCreateService<ZkFacebook>("ZkFacebook");
 #endif
         }

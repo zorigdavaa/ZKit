@@ -20,6 +20,7 @@ namespace ZKitSDK.Editor
         const string KeyIndex = "ZK_InstallIndex";
 
         // Installed in this order. EDM must come before Facebook (its editor code needs EDM).
+        // Facebook is a .unitypackage imported into Assets/FacebookSDK, as in CandyKit.
         // LevelPlay ("Ads Mediation") comes from the Unity registry.
         // After it, install ad network adapters from Ads Mediation → Network Manager.
         public static List<PackageData> DependencyPackages = new List<PackageData>()
@@ -38,10 +39,9 @@ namespace ZKitSDK.Editor
             },
             new PackageData()
             {
-                // Facebook SDK 18.0.0 repackaged as UPM; lives in this repository under Packages/.
-                Url = "https://github.com/zorigdavaa/ZKit.git?path=/Packages/io.blackcandy.facebook-sdk",
-                Location = "Packages/io.blackcandy.facebook-sdk",
-                Type = 0,
+                Url = "https://github.com/Tur-Ochir/blackcandy-packages/releases/download/facebook-unity-sdk-v18.1.0/facebook-sdk.unitypackage",
+                Location = "Assets/FacebookSDK",
+                Type = 1,
             },
             new PackageData()
             {

@@ -5,7 +5,7 @@ using UnityEngine;
 #if ZKIT
 using GameAnalyticsSDK;
 #endif
-#if ZKIT && ZKIT_FACEBOOK
+#if ZKIT
 using Facebook.Unity.Editor;
 using Facebook.Unity.Settings;
 #endif
@@ -74,7 +74,6 @@ namespace ZKitSDK.Editor
 #if ZKIT
         private static void SetupFacebook(ZKitSettingsScriptableObject settings)
         {
-#if ZKIT_FACEBOOK
             if (string.IsNullOrEmpty(settings.FacebookAppID) || string.IsNullOrEmpty(settings.FacebookAppClientToken))
             {
                 Debug.LogWarning("ZK--> Facebook App ID or Client Token is empty in ZKitSettings; Facebook settings not changed.");
@@ -83,7 +82,7 @@ namespace ZKitSDK.Editor
 
             if (FacebookSettings.NullableInstance == null)
             {
-                // Creates Assets/FacebookSDK/SDK/Resources/FacebookSettings.asset (the package itself is read-only).
+                // Creates Assets/FacebookSDK/SDK/Resources/FacebookSettings.asset.
                 FacebookSettingsEditor.Edit();
             }
 
@@ -97,9 +96,6 @@ namespace ZKitSDK.Editor
             // Writes the App ID into Assets/Plugins/Android/AndroidManifest.xml.
             ManifestMod.GenerateManifest();
             Debug.Log("ZK--> Facebook credentials updated");
-#else
-            Debug.LogWarning("ZK--> Facebook SDK package (io.blackcandy.facebook-sdk) not installed; run Install Packages.");
-#endif
         }
 #endif
     }

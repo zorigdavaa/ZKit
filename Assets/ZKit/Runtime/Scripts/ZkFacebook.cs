@@ -1,5 +1,5 @@
 using UnityEngine;
-#if ZKIT && ZKIT_FACEBOOK
+#if ZKIT
 using Facebook.Unity;
 #endif
 
@@ -8,11 +8,11 @@ namespace ZKitSDK
     /// <summary>
     /// Starts the Facebook SDK and logs app activations (installs and sessions for Meta ads attribution).
     /// The App ID and Client Token come from FacebookSettings, which BlackCandy → ZKit → Setup Credentials
-    /// fills from ZKitSettings. ZKIT_FACEBOOK is defined by the asmdef when io.blackcandy.facebook-sdk is installed.
+    /// fills from ZKitSettings. The SDK itself (Assets/FacebookSDK) is imported by Install Packages.
     /// </summary>
     public class ZkFacebook : MonoBehaviour
     {
-#if ZKIT && ZKIT_FACEBOOK
+#if ZKIT
         private bool m_InitPending;
         private float m_TimeScaleBeforeHide = 1f;
 
