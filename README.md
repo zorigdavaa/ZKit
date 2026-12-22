@@ -18,6 +18,96 @@ CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, In-App Review, FPS e
 
 ---
 
+## Суулгах — алхам алхмаар
+
+Шинэ тоглоомд ZKit-ийг эхнээс нь ажиллуулах хүртэлх бүх алхам, дарааллаар нь. Алхам бүрийн дэлгэрэнгүй доорх хэсгүүдэд бий.
+
+### Шаардлага
+
+- Unity **6000.0** ба түүнээс дээш, **Android Build Support** ба/эсвэл **iOS Build Support** суусан.
+- Компьютер дээр **git** суусан, `PATH`-д байх (Package Manager git URL-аар package татахад хэрэгтэй). Шалгах: терминалд `git --version`.
+- `github.com/zorigdavaa/ZKit` репод хандах эрх (private бол GitHub-т нэвтэрсэн git credential хэрэгтэй).
+- Интернэт (Install Packages SDK-нуудыг татна).
+
+### 1. ZKit package-ийг нэмэх *(хөгжүүлэгч)*
+
+**Window → Package Manager → + → Add package from git URL…** гээд:
+
+```
+https://github.com/zorigdavaa/ZKit.git?path=/Assets/ZKit
+```
+
+Эсвэл `Packages/manifest.json`-ийн `dependencies`-д шууд нэм:
+
+```json
+"io.blackcandy.zkit": "https://github.com/zorigdavaa/ZKit.git?path=/Assets/ZKit"
+```
+
+- Тодорхой хувилбар (tag эсвэл commit) хэрэгтэй бол URL-ийн төгсгөлд `#` нэмнэ: `...?path=/Assets/ZKit#v1.0.0`.
+- Unity IAP (`com.unity.purchasing`) болон uGUI автоматаар хамт суна.
+- Энэ үед гуравдагч талын SDK байхгүй, `ZKIT` define ч байхгүй — **алдаагүй compile хийгдэх ёстой**. ZKit-ийн дуудлагууд SDK-гүйгээр аюулгүй ажиллана (Editor дээр `OnReady` 2 секундын дараа дуудагдана).
+
+### 2. Build target солих
+
+**File → Build Profiles → Android** (эсвэл iOS) → **Switch Platform**. LevelPlay зөвхөн Android/iOS target дээр ажилладаг (Editor-ийн mock зар ч гэсэн).
+
+### 3. Гуравдагч талын SDK суулгах *(release master)*
+
+**BlackCandy → ZKit → Install Packages**. Дараалал:
+
+1. External Dependency Manager (Google) — UPM
+2. GameAnalytics SDK — UPM
+3. Facebook SDK — `.unitypackage` татаж `Assets/FacebookSDK`-д import хийнэ
+4. Ads Mediation (LevelPlay) — UPM, Unity registry
+
+Editor-ийг хаалгүй хүлээ: package бүрийн дараа Unity reload хийж, installer өөрөө үргэлжилнэ. Дуусахад **ZKit Installer** цонхонд *Successfully installed all packages* гарч, Standalone/Android/iOS-д **`ZKIT`** define нэмэгдэнэ (**Project Settings → Player → Scripting Define Symbols**-д шалга). Алдаа гарвал Console-ийг хараад цэсийг дахин ажиллуул — суусан package-уудыг алгасна.
+
+### 4. Ad network adapter суулгах *(release master)*
+
+**Ads Mediation → Network Manager** — тоглоомд ашиглах ad network-уудын adapter-ийг суулга. Android 13+-д **Ads Mediation → Developer Settings → LevelPlay Mediation Settings → Declare AD_ID Permission**-ийг асаа. AdMob ашиглавал тэнд AdMob app key-г оруул.
+
+### 5. ZKit Settings бөглөх *(release master)*
+
+**BlackCandy → ZKit → Settings** — `Assets/Resources/ZKit/ZKitSettings.asset` үүснэ. GameAnalytics, LevelPlay, IAP, Facebook-ийн түлхүүр, ID-уудыг оруул ([3.2](#32-zkit-settings-бөглөх)-г үз).
+
+### 6. Түлхүүрүүдийг SDK-нууд руу хуулах *(release master)*
+
+**BlackCandy → ZKit → Setup Credentials** — GameAnalytics settings, `Assets/FacebookSDK/SDK/Resources/FacebookSettings.asset`, Android manifest-ийг шинэчилнэ. Settings өөрчлөх бүрт дахин ажиллуул.
+
+### 7. Unity Cloud холбох *(release master)*
+
+**Edit → Project Settings → Services** — тоглоомын Unity Cloud project-ийг сонгоно. IAP (Unity Gaming Services)-д заавал хэрэгтэй.
+
+### 8. Native dependency *(release master)*
+
+- **Android:** **Assets → External Dependency Manager → Android Resolver → Force Resolve**.
+- **iOS:** build хийхэд CocoaPods ажиллана; Xcode-д `.xcworkspace`-ийг нээ.
+
+### 9. Preload сцен *(хөгжүүлэгч)*
+
+Build index 0 сценд `ZKit.Initialize(OnReady)` дуудаж, `OnReady` дотор тоглоомын сцен рүү шилж ([2.2](#22-preload-сцен)-г үз).
+
+### 10. Шалгах
+
+- **Editor (Android/iOS target):** `isDebug: true`-гээр Play дарахад Console-д `ZK--> Initialize ZKit` гэх мэт лог гарч, `OnReady` дуудагдана. Зар mock-оор гарна.
+- **Төхөөрөмж:** `isDebug: true`-гээр Development build хийнэ — LevelPlay Test Suite нээгдэж, бүх ad network-ийг шалгана. Release-д `isDebug: false`.
+
+### ZKit-ийг шинэчлэх
+
+Git package автоматаар шинэчлэгддэггүй (Unity commit-ийг `Packages/packages-lock.json`-д түгжинэ). Шинэчлэхийн тулд:
+
+- Package Manager-т **ижил git URL-ийг дахин Add** хийнэ (сүүлийн commit-ийг татна), эсвэл
+- `Packages/packages-lock.json`-оос `"io.blackcandy.zkit"` хэсгийг устгаад Unity руу буцна, эсвэл
+- `manifest.json` дахь URL-ийн `#tag`-ийг шинэ хувилбараар солино.
+
+Шинэчилсний дараа `Assets/ZKit/CHANGELOG.md`-ийг уншиж, шинэ SDK нэмэгдсэн бол **Install Packages**-ийг дахин ажиллуул.
+
+### ZKit-ийг устгах
+
+Package Manager → ZKit → **Remove**, дараа нь **Scripting Define Symbols**-оос `ZKIT`-ийг арилга. Гуравдагч талын SDK-нууд (GameAnalytics, LevelPlay, EDM, `Assets/FacebookSDK`) тусдаа үлдэнэ — хэрэггүй бол гараар устга.
+
+---
+
 ## 1. Хэн юу хийх вэ
 
 | Ажил | Хөгжүүлэгч | Release master |
@@ -43,6 +133,8 @@ CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, In-App Review, FPS e
 ```
 https://github.com/zorigdavaa/ZKit.git?path=/Assets/ZKit
 ```
+
+Бүх алхмыг [Суулгах — алхам алхмаар](#суулгах--алхам-алхмаар) хэсгээс үз.
 
 ### 2.2 Preload сцен
 
