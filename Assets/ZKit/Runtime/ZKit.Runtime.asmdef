@@ -14,5 +14,12 @@
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
-  "autoReferenced": true
+  "autoReferenced": true,
+  "versionDefines": [
+    {
+      "name": "io.blackcandy.facebook-sdk",
+      "expression": "0.0.1",
+      "define": "ZKIT_FACEBOOK"
+    }
+  ]
 }

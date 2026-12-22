@@ -19,7 +19,8 @@ namespace ZKitSDK.Editor
         const string KeyRunning = "ZK_Installing";
         const string KeyIndex = "ZK_InstallIndex";
 
-        // Installed in this order. LevelPlay ("Ads Mediation") comes from the Unity registry.
+        // Installed in this order. EDM must come before Facebook (its editor code needs EDM).
+        // LevelPlay ("Ads Mediation") comes from the Unity registry.
         // After it, install ad network adapters from Ads Mediation → Network Manager.
         public static List<PackageData> DependencyPackages = new List<PackageData>()
         {
@@ -33,6 +34,13 @@ namespace ZKitSDK.Editor
             {
                 Url = "https://github.com/GameAnalytics/GA-SDK-UNITY.git",
                 Location = "Packages/com.gameanalytics.sdk",
+                Type = 0,
+            },
+            new PackageData()
+            {
+                // Facebook SDK 18.0.0 repackaged as UPM; lives in this repository under Packages/.
+                Url = "https://github.com/zorigdavaa/ZKit.git?path=/Packages/io.blackcandy.facebook-sdk",
+                Location = "Packages/io.blackcandy.facebook-sdk",
                 Type = 0,
             },
             new PackageData()

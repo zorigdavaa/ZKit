@@ -1,8 +1,13 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
 #if ZKIT
 using GameAnalyticsSDK;
+#endif
+#if ZKIT && ZKIT_FACEBOOK
+using Facebook.Unity.Editor;
+using Facebook.Unity.Settings;
 #endif
 
 namespace ZKitSDK.Editor
@@ -31,7 +36,7 @@ namespace ZKitSDK.Editor
             Selection.activeObject = settingsAsset;
         }
 
-        /// <summary>Copies the GameAnalytics keys from ZKitSettings into the GameAnalytics settings.</summary>
+        /// <summary>Copies the GameAnalytics and Facebook keys from ZKitSettings into those SDKs' own settings.</summary>
         [MenuItem("BlackCandy/ZKit/Setup Credentials", false, 2)]
         private static void SetupConfigurations()
         {
@@ -59,9 +64,43 @@ namespace ZKitSDK.Editor
             EditorUtility.SetDirty(GameAnalytics.SettingsGA);
             AssetDatabase.SaveAssets();
             Debug.Log("ZK--> GameAnalytics credentials updated");
+
+            SetupFacebook(settings);
 #else
             Debug.LogWarning("ZK--> Run BlackCandy → ZKit → Install Packages first (ZKIT define missing).");
 #endif
         }
+
+#if ZKIT
+        private static void SetupFacebook(ZKitSettingsScriptableObject settings)
+        {
+#if ZKIT_FACEBOOK
+            if (string.IsNullOrEmpty(settings.FacebookAppID) || string.IsNullOrEmpty(settings.FacebookAppClientToken))
+            {
+                Debug.LogWarning("ZK--> Facebook App ID or Client Token is empty in ZKitSettings; Facebook settings not changed.");
+                return;
+            }
+
+            if (FacebookSettings.NullableInstance == null)
+            {
+                // Creates Assets/FacebookSDK/SDK/Resources/FacebookSettings.asset (the package itself is read-only).
+                FacebookSettingsEditor.Edit();
+            }
+
+            FacebookSettings.AppLabels = new List<string> { Application.productName };
+            FacebookSettings.AppIds = new List<string> { settings.FacebookAppID };
+            FacebookSettings.ClientTokens = new List<string> { settings.FacebookAppClientToken };
+            FacebookSettings.SelectedAppIndex = 0;
+            EditorUtility.SetDirty(FacebookSettings.Instance);
+            AssetDatabase.SaveAssets();
+
+            // Writes the App ID into Assets/Plugins/Android/AndroidManifest.xml.
+            ManifestMod.GenerateManifest();
+            Debug.Log("ZK--> Facebook credentials updated");
+#else
+            Debug.LogWarning("ZK--> Facebook SDK package (io.blackcandy.facebook-sdk) not installed; run Install Packages.");
+#endif
+        }
+#endif
     }
 }

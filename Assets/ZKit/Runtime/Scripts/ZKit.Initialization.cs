@@ -9,7 +9,8 @@ namespace ZKitSDK
     // Startup flow:
     //
     //   Initialize()
-    //     ├─ GameAnalytics (iOS: ATT prompt first) ──(tracking resolved)── LevelPlay.Init
+    //     ├─ GameAnalytics (iOS: ATT prompt first) ──(tracking resolved)──┬─ Facebook (app activation)
+    //     │                                                               └─ LevelPlay.Init
     //     │      LevelPlay ──(OnInitSuccess)──┬─ Ads (banner / interstitial / rewarded)
     //     │                                   └─ ZKitObject
     //     │      LevelPlay ──(OnInitFailed)───── ZKitObject (game starts without ads)
@@ -94,12 +95,25 @@ namespace ZKitSDK
             }
         }
 
-        #region -- GameAnalytics (+ iOS ATT) and LevelPlay --
+        #region -- GameAnalytics (+ iOS ATT), Facebook and LevelPlay --
 
         private static void InitializeGameAnalytics()
         {
-            // On iOS this shows the ATT prompt first; LevelPlay starts only after the user has answered.
-            GetOrCreateService<ZkGameAnalyticsInitializer>("ZkGAHandler").Initialize(InitializeLevelPlay);
+            // On iOS this shows the ATT prompt first; Facebook and LevelPlay start only after the user has answered.
+            GetOrCreateService<ZkGameAnalyticsInitializer>("ZkGAHandler").Initialize(OnTrackingResolved);
+        }
+
+        private static void OnTrackingResolved()
+        {
+            InitializeFacebook();
+            InitializeLevelPlay();
+        }
+
+        private static void InitializeFacebook()
+        {
+#if ZKIT && ZKIT_FACEBOOK
+            GetOrCreateService<ZkFacebook>("ZkFacebook");
+#endif
         }
 
         private static bool s_LevelPlayStarted;

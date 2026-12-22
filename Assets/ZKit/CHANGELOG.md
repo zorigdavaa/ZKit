@@ -1,4 +1,15 @@
 ## [Unreleased]
+### Added
+- Facebook SDK is back, as a UPM package: `io.blackcandy.facebook-sdk` 18.0.0 in this repository's `Packages/` folder
+  (Meta's SDK without the Windows plugins; FacebookSettings.asset is created in the game at
+  `Assets/FacebookSDK/SDK/Resources`). Install Packages adds it after External Dependency Manager.
+- `ZkFacebook`: `FB.Init` + `FB.ActivateApp` after the iOS ATT answer, and again on every resume.
+  A Facebook dialog pauses the game and then restores the game's own `Time.timeScale` (CandyKit always set it to 1).
+- Settings `FacebookAppID`, `FacebookAppClientToken`; Setup Credentials copies them to FacebookSettings and regenerates
+  the Android manifest.
+- Facebook code is gated by `ZKIT_FACEBOOK`, which the asmdefs define when the package is installed, so a project
+  that updates ZKit before installing the package still compiles.
+
 ### Fixed
 - IAP: a pending purchase that arrived with no `BuyProduct` callback waiting (an order left unconfirmed in an earlier
   session, an Ask to Buy approved later) was confirmed without a reward. Games now register
@@ -35,7 +46,7 @@ First ZKit release, forked from CandyKit 2.1.1.
 - Tenjin (SDK, SKAdNetwork conversion values, "no Tenjin" country lists, purchase and ad revenue forwarding).
 - AppLovin MAX.
 - Firebase Analytics and Crashlytics.
-- Facebook SDK.
+- Facebook SDK (brought back later as a UPM package, see Unreleased).
 - Google Play In-App Review (`RequestReview`).
 - FPS design events (`SubmitFpsCritical/Average` settings).
 - `AdServices.framework` iOS post-build step (was for Tenjin attribution).

@@ -24,6 +24,12 @@ namespace ZKitSDK
         public ZkSettingsType Android;
         public ZkSettingsType iOS;
 
+        [Header("Facebook")]
+        [Tooltip("Meta App Dashboard → App settings → Basic → App ID. Copied to FacebookSettings by Setup Credentials.")]
+        public string FacebookAppID;
+        [Tooltip("Meta App Dashboard → App settings → Advanced → Client token.")]
+        public string FacebookAppClientToken;
+
         [Header("iOS App Tracking Transparency")]
         [Tooltip("Shown in the iOS ATT prompt (NSUserTrackingUsageDescription). Written to Info.plist on build.")]
         public string AttUsageDescription = "Your data will be used to provide you a better and personalized ad experience.";

@@ -37,6 +37,8 @@ MonoBehaviour:
     RewardedBidFloor: 0
     NoAdsProductID: 
     Products: []
+  FacebookAppID: 
+  FacebookAppClientToken: 
   AttUsageDescription: Your data will be used to provide you a better and personalized ad experience.
   AbTestKey: button_color
   ABTestValues:
