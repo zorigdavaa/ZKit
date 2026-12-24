@@ -10,6 +10,7 @@ namespace ZKitSDK
     /// Starts GameAnalytics. On iOS it first shows the App Tracking Transparency prompt (through GameAnalytics),
     /// and calls onTrackingResolved once the user has answered, so the ad SDK starts after ATT.
     /// On other platforms onTrackingResolved is called right away.
+    /// With startGameAnalytics off it only shows the prompt: another SDK starts GameAnalytics.
     /// </summary>
     public class ZkGameAnalyticsInitializer : MonoBehaviour
 #if ZKIT
@@ -17,9 +18,11 @@ namespace ZKitSDK
 #endif
     {
         private Action m_OnTrackingResolved;
+        private bool m_StartGameAnalytics;
 
-        public void Initialize(Action onTrackingResolved)
+        public void Initialize(Action onTrackingResolved, bool startGameAnalytics = true)
         {
+            m_StartGameAnalytics = startGameAnalytics;
             m_OnTrackingResolved = onTrackingResolved;
 #if ZKIT
             if (Application.platform == RuntimePlatform.IPhonePlayer)
@@ -28,7 +31,7 @@ namespace ZKitSDK
                 return;
             }
 
-            GameAnalytics.Initialize();
+            StartGameAnalytics();
 #endif
             ResolveTracking();
         }
@@ -42,10 +45,18 @@ namespace ZKitSDK
         }
 
 #if ZKIT
+        private void StartGameAnalytics()
+        {
+            if (m_StartGameAnalytics)
+            {
+                GameAnalytics.Initialize();
+            }
+        }
+
         private void InitializeAfterAtt(string status)
         {
             Debug.Log("ZK--> ATT " + status);
-            GameAnalytics.Initialize();
+            StartGameAnalytics();
             ResolveTracking();
         }
 

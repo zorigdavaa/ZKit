@@ -11,7 +11,7 @@ ZKit бол BlackCandy-ийн Unity мобайл тоглоомуудад зор
 
 CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, In-App Review, FPS event **байхгүй**. Дэлгэрэнгүйг `Assets/ZKit/CHANGELOG.md`-ээс үз.
 
-- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.0.0**, `ZKit.version`)
+- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.1.0**, `ZKit.version`)
 - Namespace `ZKitSDK`, scripting define **`ZKIT`**, цэс **BlackCandy → ZKit**, логийн угтвар `ZK-->`
 - Unity: **6000.0** ба түүнээс дээш (энэ репо 6000.0.84f1 дээр байна)
 - Платформ: Android, iOS
@@ -274,6 +274,7 @@ MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; �
 
 | Талбар | Хаанаас авах |
 |---|---|
+| Use Game Analytics / Use Facebook / Use Ads / Use IAP | ZKit аль үйлчилгээг асаахыг сонгоно. Анхдагчаар бүгд асаалттай ([3.4](#34-үйлчилгээг-сонгож-асаах)-г үз) |
 | Use Level Play Placements | Тоглоомын placement нэрүүдийг LevelPlay dashboard-д үүсгэсэн бол асаа (placement capping). Banner-т `Banner` нэртэй placement хэрэгтэй. Үгүй бол унтраалттай үлдээ |
 | **Android / iOS** → GameAnalytics Game Key + Secret | GameAnalytics тоглоомын тохиргоо |
 | → LevelPlay App Key | LevelPlay dashboard → Apps |
@@ -297,6 +298,25 @@ MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; �
 - **iOS:** CocoaPods ашигладаг тул `.xcworkspace`-ийг нээнэ. `NSUserTrackingUsageDescription` Info.plist-д автоматаар нэмэгдэнэ. `SKAdNetworkItems` байгаа эсэхийг шалга.
 - Гаргахаасаа өмнө `isDebug: true`-гээр Development build хийж, **LevelPlay Test Suite**-ээр бүх network ажиллаж байгааг шалга. Release build-д `isDebug: false` байх ёстой.
 - GDPR/CCPA consent ZKit-д ороогүй. Шаардлагатай бол `LevelPlayPrivacySettings`-ийг `ZKit.Initialize`-ээс өмнө тоглоомын кодонд тохируул.
+
+### 3.4 Үйлчилгээг сонгож асаах
+
+**ZKit Settings** дээрх дөрвөн сонголтоор үйлчилгээ бүрийг тусад нь унтрааж болно. Унтраасан үйлчилгээ асахгүй, `OnReady` түүнийг хүлээхгүй. Тоглоомын кодыг өөрчлөх шаардлагагүй — дуудлагууд аюулгүй хэвээр.
+
+| Сонголт | Унтраавал |
+|---|---|
+| Use Game Analytics | ZKit GameAnalytics-ийг асаахгүй, remote config хүлээхгүй. ZKit-ийн event-үүд илгээгдсээр байна (өөр SDK асаасан бол хүрнэ) |
+| Use Facebook | ZKit Facebook SDK-г асаахгүй |
+| Use Ads | LevelPlay асахгүй. `ShowInterstitial` шууд үргэлжилнэ, `ShowRewardedVideo` `false`, `GetBannerAdHeight` `0` |
+| Use IAP | Unity Gaming Services болон дэлгүүр асахгүй. `BuyProduct` үргэлж `false` |
+
+Код дотроос: `ZKit.UseGameAnalytics`, `ZKit.UseFacebook`, `ZKit.UseAds`, `ZKit.UseIAP`.
+
+**TinySauce / VoodooSauce-той хамт:** эдгээр нь GameAnalytics, Facebook-ийг өөрсдөө асаадаг тул **Use Game Analytics**, **Use Facebook**-ийг унтраа. Зөвхөн худалдан авалт хэрэгтэй бол **Use Ads**-ийг ч унтраагаад зөвхөн **Use IAP**-ийг үлдээ.
+
+- GameAnalytics-ийг унтраасан бол A/B тестийн утга бэлэн болсон эсэхийг ZKit шалгахгүй.
+- iOS-ийн ATT цонх зөвхөн GameAnalytics, Facebook, зар **гурвуулаа** унтраалттай үед гарахгүй.
+- Унтраасан ч SDK-ийн файлууд build-д орсоор байна.
 
 ---
 

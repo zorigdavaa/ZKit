@@ -46,6 +46,7 @@ namespace ZKitSDK
         //  - Unity Gaming Services to finish starting (success or failure, so a UGS failure can't block the game), and
         //  - GameAnalytics remote configs (A/B test variants come from them). Offline on a first launch,
         //    this keeps waiting until a connection comes back.
+        // A service that is switched off in ZKitSettings is not waited for.
         // In the Editor (or without ZKIT), remote configs aren't used, so it only waits a fixed 2 seconds.
         private IEnumerator WaitForServices()
         {
@@ -56,22 +57,28 @@ namespace ZKitSDK
             float startTime = Time.realtimeSinceStartup;
             float nextLogTime = startTime + WaitLogInterval;
 
-            while (!ZKit.IsUgsInitFinished || !GameAnalytics.IsRemoteConfigsReady())
+            while (!IsUgsReady() || !IsGameAnalyticsReady())
             {
                 if (Time.realtimeSinceStartup >= nextLogTime)
                 {
                     Debug.LogWarning("ZK--> Still waiting (" + (int)(Time.realtimeSinceStartup - startTime) + "s): " +
-                                     (ZKit.IsUgsInitFinished ? "" : "UGS ") +
-                                     (GameAnalytics.IsRemoteConfigsReady() ? "" : "GameAnalytics remote configs"));
+                                     (IsUgsReady() ? "" : "UGS ") +
+                                     (IsGameAnalyticsReady() ? "" : "GameAnalytics remote configs"));
                     nextLogTime += WaitLogInterval;
                 }
                 yield return null;
             }
 
-            Debug.Log("ZK--> UGS and GameAnalytics ready after " +
+            Debug.Log("ZK--> Services ready after " +
                       (Time.realtimeSinceStartup - startTime).ToString("0.0") + "s");
 #endif
         }
+
+#if ZKIT && !UNITY_EDITOR
+        private static bool IsUgsReady() => !ZKit.UseIAP || ZKit.IsUgsInitFinished;
+
+        private static bool IsGameAnalyticsReady() => !ZKit.UseGameAnalytics || GameAnalytics.IsRemoteConfigsReady();
+#endif
 
         // Looks for the game's IABTestManager in the preload scene. None means the game runs no A/B tests.
         // Runs before onReady, so variants are assigned before the game loads its main scene.

@@ -12,7 +12,7 @@ namespace ZKitSDK
     // Public API. Startup lives in ZKit.Initialization.cs.
     public partial class ZKit
     {
-        public const string version = "1.0.0";
+        public const string version = "1.1.0";
         public static bool m_IsDebug = false;
         public static bool m_IsInitialized = false;
         public static ZKitObject m_Instance;
@@ -198,6 +198,12 @@ namespace ZKitSDK
             {
                 Debug.Log("ZK--> Buy Product: " + productId);
             }
+            if (!UseIAP)
+            {
+                Debug.LogWarning("ZK IAP--> IAP is off in ZKitSettings, purchase failed: " + productId);
+                onPurchaseCompleted?.Invoke(false);
+                return;
+            }
 #if UNITY_EDITOR
             // No store in the Editor: every purchase succeeds, granted through the handler like a real one.
             bool granted = PurchaseHandler == null || PurchaseHandler(productId, "editor_" + Guid.NewGuid().ToString("N"));
@@ -358,6 +364,11 @@ namespace ZKitSDK
 
         public static float GetBannerAdHeight()
         {
+            if (!UseAds)
+            {
+                return 0f;
+            }
+
             if (!m_IsInitialized || m_ZkLevelPlay == null)
             {
                 return 150f;
@@ -379,7 +390,7 @@ namespace ZKitSDK
         public static void ShowAdsTestSuite()
         {
 #if ZKIT
-            if (m_IsDebug)
+            if (m_IsDebug && UseAds)
             {
                 Unity.Services.LevelPlay.LevelPlay.LaunchTestSuite();
             }

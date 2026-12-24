@@ -15,6 +15,17 @@ namespace ZKitSDK
             }
         }
 
+        [Header("Services ZKit starts")]
+        [Tooltip("Off: ZKit doesn't start GameAnalytics and onReady doesn't wait for its remote configs. Turn off when " +
+                 "another SDK (TinySauce, VoodooSauce) starts it. ZKit events are still sent to it.")]
+        public bool UseGameAnalytics = true;
+        [Tooltip("Off: ZKit doesn't start the Facebook SDK.")]
+        public bool UseFacebook = true;
+        [Tooltip("Off: LevelPlay is never started and no ad is shown. Ad calls stay safe to use in the game's code.")]
+        public bool UseAds = true;
+        [Tooltip("Off: Unity Gaming Services and the store are never started, and every purchase fails.")]
+        public bool UseIAP = true;
+
         [Header("LevelPlay")]
         [Tooltip("Pass the game's placement names to LevelPlay ShowAd (enables dashboard placement capping). " +
                  "Turn on only when every placement name the game uses is created in the LevelPlay dashboard. " +

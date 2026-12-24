@@ -48,6 +48,20 @@ namespace ZKitSDK.Editor
                 return;
             }
 
+            // A service that is off belongs to another SDK (or isn't used): leave its settings alone.
+            if (settings.UseGameAnalytics) SetupGameAnalytics(settings);
+            else Debug.Log("ZK--> GameAnalytics is off in ZKitSettings; its settings are not changed.");
+
+            if (settings.UseFacebook) SetupFacebook(settings);
+            else Debug.Log("ZK--> Facebook is off in ZKitSettings; its settings are not changed.");
+#else
+            Debug.LogWarning("ZK--> Run BlackCandy → ZKit → Install Packages first (ZKIT define missing).");
+#endif
+        }
+
+#if ZKIT
+        private static void SetupGameAnalytics(ZKitSettingsScriptableObject settings)
+        {
             GameAnalytics.SettingsGA.UsePlayerSettingsBuildNumber = true;
             while (GameAnalytics.SettingsGA.Platforms.Count > 0)
             {
@@ -64,14 +78,8 @@ namespace ZKitSDK.Editor
             EditorUtility.SetDirty(GameAnalytics.SettingsGA);
             AssetDatabase.SaveAssets();
             Debug.Log("ZK--> GameAnalytics credentials updated");
-
-            SetupFacebook(settings);
-#else
-            Debug.LogWarning("ZK--> Run BlackCandy → ZKit → Install Packages first (ZKIT define missing).");
-#endif
         }
 
-#if ZKIT
         private static void SetupFacebook(ZKitSettingsScriptableObject settings)
         {
             if (string.IsNullOrEmpty(settings.FacebookAppID) || string.IsNullOrEmpty(settings.FacebookAppClientToken))

@@ -1,5 +1,14 @@
-## [Unreleased]
+## [1.1.0] - 2026-12-24
 ### Added
+- Each service can be switched off in ZKitSettings: `UseGameAnalytics`, `UseFacebook`, `UseAds`, `UseIAP`. All are on by
+  default, so existing games don't change. A service that is off is never started and `onReady` doesn't wait for it.
+  Same values in code: `ZKit.UseAds` etc. Made for games that also have TinySauce / VoodooSauce, which start
+  GameAnalytics and Facebook themselves.
+  - iOS: the ATT prompt is skipped only when GameAnalytics, Facebook and ads are all off.
+  - Ads off: `ShowInterstitial` continues right away, `ShowRewardedVideo` returns false, `GetBannerAdHeight` is 0.
+  - IAP off: `BuyProduct` returns false, in the Editor too.
+- Setup Credentials leaves the settings of a switched-off GameAnalytics or Facebook alone.
+- Install Packages doesn't add GameAnalytics when the project already has a `GameAnalyticsSDK` assembly.
 - Facebook SDK is back, as in CandyKit: Install Packages downloads the Facebook SDK `.unitypackage`
   (blackcandy-packages release facebook-unity-sdk-v18.1.0) and imports it into `Assets/FacebookSDK`, after
   External Dependency Manager. `ZKIT` is added only once it is there too.

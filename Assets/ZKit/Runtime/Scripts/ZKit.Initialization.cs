@@ -18,6 +18,8 @@ namespace ZKitSDK
     //     │                  then A/B tests, then onReady
     //     └─ Unity Gaming Services ──(success)── IAP
     //
+    // Each service has an on/off switch in ZKitSettings (UseGameAnalytics, UseFacebook, UseAds, UseIAP). One that is off
+    // is skipped, and nothing waits for it.
     // ATT is answered before LevelPlay.Init, as Apple and LevelPlay require.
     // In the Editor (or without ZKIT), ZKitObject starts right away (not after LevelPlay)
     // and skips the service wait, so onReady fires after 2 s. Ads and IAP keep starting in the background.
@@ -28,6 +30,12 @@ namespace ZKitSDK
         private const string SettingsPath = "ZKit/ZKitSettings";
 
         private static GameObject s_Root;
+
+        /// <summary>The service switches of ZKitSettings. Without a settings asset every service is on.</summary>
+        public static bool UseGameAnalytics => Settings == null || Settings.UseGameAnalytics;
+        public static bool UseFacebook => Settings == null || Settings.UseFacebook;
+        public static bool UseAds => Settings == null || Settings.UseAds;
+        public static bool UseIAP => Settings == null || Settings.UseIAP;
 
         public static void Initialize(OnZKitReady onReady, bool isDebug = false)
         {
@@ -48,7 +56,10 @@ namespace ZKitSDK
                 Debug.LogError("ZK--> ZKitSettings not found at Resources/" + SettingsPath + ". Create it with ZKit → Settings.");
             }
 
-            InitializeUnityGamingService();
+            if (UseIAP)
+            {
+                InitializeUnityGamingService();
+            }
             SetInstallDate();
             InitializeGameAnalytics();
 
@@ -99,14 +110,32 @@ namespace ZKitSDK
 
         private static void InitializeGameAnalytics()
         {
+            if (!UseGameAnalytics && !UseFacebook && !UseAds)
+            {
+                // Nothing here tracks the user: no ATT prompt.
+                OnTrackingResolved();
+                return;
+            }
+
             // On iOS this shows the ATT prompt first; Facebook and LevelPlay start only after the user has answered.
-            GetOrCreateService<ZkGameAnalyticsInitializer>("ZkGAHandler").Initialize(OnTrackingResolved);
+            GetOrCreateService<ZkGameAnalyticsInitializer>("ZkGAHandler").Initialize(OnTrackingResolved, UseGameAnalytics);
         }
 
         private static void OnTrackingResolved()
         {
-            InitializeFacebook();
-            InitializeLevelPlay();
+            if (UseFacebook)
+            {
+                InitializeFacebook();
+            }
+
+            if (UseAds)
+            {
+                InitializeLevelPlay();
+            }
+            else
+            {
+                InitializeZKitObject();
+            }
         }
 
         private static void InitializeFacebook()
