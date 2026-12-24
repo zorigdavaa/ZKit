@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Purchasing;
@@ -17,7 +18,6 @@ namespace ZKitSDK
     public class ZkIAPManager : MonoBehaviour
     {
         private StoreController controller;
-        private ZKitSettingsScriptableObject m_Settings;
         public delegate void OnPurchaseCompleted(bool success);
         private event OnPurchaseCompleted m_OnPurchaseCompleted;
         // Product the waiting callback is for: an order for another product (re-delivered, approved later) doesn't fire it.
@@ -27,13 +27,19 @@ namespace ZKitSDK
         private const string GrantedKey = "ZK_IAP_GrantedTransactions";
         private const int GrantedMax = 100;
         private List<string> m_Granted;
+        // Paid purchases not given to the player yet (no callback was waiting, or the game's handler returned false).
+        // Kept unconfirmed: the next BuyProduct of that product gives it without charging again.
+        private readonly List<PendingOrder> m_LatePurchases = new List<PendingOrder>();
         public bool isConnected = false;
+        private bool m_IsConnecting;
+        private bool m_IsFetchingProducts;
 #if zkValidation
         CrossPlatformValidator m_CrossPlatformValidator;
 #endif
         // Called fire-and-forget, so failures are caught and logged here instead of being lost.
         public async Task Initialize()
         {
+            if (controller != null) return;
             try
             {
                 await InitializeInternal();
@@ -46,7 +52,6 @@ namespace ZKitSDK
 
         private async Task InitializeInternal()
         {
-            m_Settings = ZKit.Settings;
             controller = UnityIAPServices.StoreController();
 
 
@@ -66,10 +71,62 @@ namespace ZKitSDK
             controller.OnStoreConnected += OnConnected;
             controller.OnStoreDisconnected += OnDisconnected;
 
-            await controller.Connect();
-            FetchProducts();
             InitializeValidator();
+            StartCoroutine(ReconnectWhenOnline());
+            await ConnectStore(); // products are fetched in OnConnected, purchases in OnProductsFetched
         }
+
+        #region -- Connection --
+
+        private bool IsReady => isConnected && controller.GetProducts().Count > 0;
+
+        private async Task ConnectStore()
+        {
+            if (m_IsConnecting) return;
+            m_IsConnecting = true;
+            try
+            {
+                await controller.Connect();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError("ZK IAP--> Connect failed: " + ex);
+            }
+            finally
+            {
+                m_IsConnecting = false;
+            }
+        }
+
+        // Unity IAP stops retrying after a while (e.g. the game was started offline), so try again
+        // when the player comes back to the game, gets online, or uses the shop.
+        private void EnsureReady()
+        {
+            if (controller == null || IsReady) return;
+
+            if (!isConnected) _ = ConnectStore();
+            else FetchProducts();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus) EnsureReady();
+        }
+
+        private IEnumerator ReconnectWhenOnline()
+        {
+            var wait = new WaitForSecondsRealtime(5f);
+            bool wasOffline = Application.internetReachability == NetworkReachability.NotReachable;
+            while (true)
+            {
+                yield return wait;
+                bool isOffline = Application.internetReachability == NetworkReachability.NotReachable;
+                if (wasOffline && !isOffline) EnsureReady();
+                wasOffline = isOffline;
+            }
+        }
+
+        #endregion
 
         private void InitializeValidator()
         {
@@ -92,28 +149,44 @@ namespace ZKitSDK
 
         // Every pending order comes here: one just bought, one left unconfirmed in an earlier session, or a deferred
         // one (Ask to Buy) approved later. It is confirmed only once the reward is granted and saved; otherwise it
-        // stays pending and the store delivers it again on a later launch.
+        // stays pending: the next BuyProduct of that product, or a later launch, tries again.
         private void OnPurchasePending(PendingOrder order)
         {
             // Add your validations here before confirming the purchase.
             ValidatePurchaseIfPossible(order);
 
-            string productId = order.CartOrdered.Items().FirstOrDefault()?.Product?.definition?.id;
+            string productId = GetProductId(order);
+            string transactionId = order.Info?.TransactionID;
             if (string.IsNullOrEmpty(productId))
             {
-                Debug.LogError("ZK IAP--> Pending order without a product, left unconfirmed: " + order.Info?.TransactionID);
+                Debug.LogError("ZK IAP--> Pending order without a product, left unconfirmed: " + transactionId);
                 return;
             }
 
-            if (!Grant(productId, order.Info?.TransactionID))
+            // Already given, only the confirmation did not reach the store. Without a handler the callback is
+            // what gives the reward, so it must not run a second time for a consumable.
+            if (WasGranted(transactionId))
             {
-                Debug.LogWarning("ZK IAP--> Not granted, left unconfirmed so the store delivers it again: " + productId);
+                Debug.Log("ZK IAP--> Already granted: " + productId + " (" + transactionId + ")");
+                if (ZKit.PurchaseHandler != null || !IsConsumable(order)) ReportResult(productId, true);
+                controller.ConfirmPurchase(order);
+                return;
+            }
+
+            m_LatePurchases.RemoveAll(late => late.Info?.TransactionID == transactionId);
+            if (!Grant(productId, transactionId))
+            {
+                m_LatePurchases.Add(order);
+                Debug.LogWarning("ZK IAP--> Paid but not given yet, the next BuyProduct gives it to the player: " + productId);
                 ReportResult(productId, false);
                 return;
             }
 
             Debug.Log("ZK IAP--> Reward Granted: " + productId);
             ReportResult(productId, true);   // legacy games (no PurchaseHandler) grant in this callback
+            // Saved before confirming: if that fails, the store delivers it again and it must not be granted twice.
+            RememberGranted(transactionId);
+            if (!IsConsumable(order)) RememberGranted(OwnedKey(productId));
             controller.ConfirmPurchase(order);
         }
 
@@ -129,7 +202,7 @@ namespace ZKitSDK
             bool granted;
             if (IsNoAdsProduct(productId))
             {
-                BuyNoAds(productId);
+                GrantNoAds(productId);
                 granted = true;
             }
             else if (ZKit.PurchaseHandler != null)
@@ -147,7 +220,7 @@ namespace ZKitSDK
             else
             {
                 // Legacy: the BuyProduct callback grants. With no callback waiting for this product nothing would.
-                granted = m_OnPurchaseCompleted != null && m_PendingProductId == productId;
+                return m_OnPurchaseCompleted != null && m_PendingProductId == productId;
             }
 
             if (granted) RememberGranted(transactionId);
@@ -162,14 +235,33 @@ namespace ZKitSDK
             var callback = m_OnPurchaseCompleted;
             m_OnPurchaseCompleted = null;
             m_PendingProductId = null;
-            callback.Invoke(success);
+            try
+            {
+                callback.Invoke(success);
+            }
+            catch (Exception ex)
+            {
+                // A bug in the game's code must not stop the purchase from being confirmed.
+                Debug.LogException(ex);
+            }
         }
+
+        // An earlier purchase that never got an answer from the store.
+        private void CancelWaitingPurchase() => ReportResult(null, false);
+
+        private static string GetProductId(Order order) =>
+            order.CartOrdered?.Items()?.FirstOrDefault()?.Product?.definition?.id;
+
+        private static bool IsConsumable(Order order) =>
+            order.CartOrdered?.Items()?.FirstOrDefault()?.Product?.definition?.type == ProductType.Consumable;
 
         private List<string> GrantedList =>
             m_Granted ??= new List<string>(PlayerPrefs.GetString(GrantedKey, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
 
         private bool WasGranted(string transactionId) =>
             !string.IsNullOrEmpty(transactionId) && GrantedList.Contains(transactionId);
+
+        private static string OwnedKey(string productId) => "owned:" + productId;
 
         private void RememberGranted(string transactionId)
         {
@@ -180,29 +272,36 @@ namespace ZKitSDK
             PlayerPrefs.Save();
         }
 
-        private bool IsNoAdsProduct(string productId)
+        private void ForgetGranted(string transactionId)
         {
-            var platform = Application.platform == RuntimePlatform.IPhonePlayer ? m_Settings.iOS : m_Settings.Android;
-            return platform != null && !string.IsNullOrEmpty(platform.NoAdsProductID) && productId == platform.NoAdsProductID;
+            if (string.IsNullOrEmpty(transactionId) || !GrantedList.Remove(transactionId)) return;
+            PlayerPrefs.SetString(GrantedKey, string.Join("\n", GrantedList));
+            PlayerPrefs.Save();
         }
+
+        private static bool IsNoAdsProduct(string productId) =>
+            !string.IsNullOrEmpty(productId) && productId == ZKit.PlatformSettings?.NoAdsProductID;
+
         void OnPurchaseConfirmed(Order order)
         {
             switch (order)
             {
                 case FailedOrder failedOrder:
 
-                    Debug.Log($"ZK IAP--> Purchase confirmation failed: {failedOrder.CartOrdered.Items().First().Product.definition.id}, {failedOrder.FailureReason.ToString()}, {failedOrder.Details}");
+                    Debug.Log($"ZK IAP--> Purchase confirmation failed: {GetProductId(failedOrder)}, {failedOrder.FailureReason.ToString()}, {failedOrder.Details}");
                     break;
                 case ConfirmedOrder:
-                    SendAnalytics(order);
-                    Debug.Log($"ZK IAP--> Purchase completed:  {order.CartOrdered.Items().First().Product.definition.id}");
+                    // A confirmed consumable never comes back. Non-consumables do, on every start, so their IDs are kept.
+                    if (IsConsumable(order)) ForgetGranted(order.Info?.TransactionID);
+                    StartCoroutine(SendAnalyticsWhenReady(order));
+                    Debug.Log($"ZK IAP--> Purchase completed:  {GetProductId(order)}");
                     break;
             }
         }
         private void OnPurchFailed(FailedOrder order)
         {
-            ReportResult(order.CartOrdered?.Items().FirstOrDefault()?.Product?.definition?.id, false);
-            Debug.LogError("ZK IAP--> Purchase Failed" + order.Info);
+            Debug.LogError($"ZK IAP--> Purchase Failed: {GetProductId(order)}, {order.FailureReason}, {order.Details}");
+            ReportResult(GetProductId(order), false);
         }
 
         private void OnPurchFetchFailed(PurchasesFetchFailureDescription description)
@@ -210,7 +309,7 @@ namespace ZKitSDK
             Debug.LogError("ZK IAP--> Purchase Fetch Failed" + description.Message);
         }
 
-        // Called after FetchPurchases(), which RestoreTransactions() triggers on success.
+        // Called after FetchPurchases(): on every start, and when RestoreTransactions() succeeds.
         // This is where owned non-consumables (No Ads) are actually restored.
         private void OnPurchFetched(Orders orders)
         {
@@ -223,12 +322,14 @@ namespace ZKitSDK
                     if (definition == null) continue;
                     if (IsNoAdsProduct(definition.id))
                     {
-                        BuyNoAds(definition.id);
+                        GrantNoAds(definition.id);
                     }
                     else if (definition.type == ProductType.NonConsumable && ZKit.PurchaseHandler != null)
                     {
-                        // Restore: owned non-consumables go through the game's handler (once per transaction).
-                        Grant(definition.id, order.Info?.TransactionID);
+                        // Restore: owned non-consumables go through the game's handler, once per install. Remembered by
+                        // product too: this runs on every start, and a restored order may have another or no transaction ID.
+                        string owned = OwnedKey(definition.id);
+                        if (!WasGranted(owned) && Grant(definition.id, order.Info?.TransactionID)) RememberGranted(owned);
                     }
                 }
             }
@@ -238,11 +339,14 @@ namespace ZKitSDK
         {
             // Waiting for approval (Ask to Buy, pending payment). Not granted now: if it is approved, the store
             // delivers it through OnPurchasePending, even in a later session.
-            Debug.LogWarning("ZK IAP--> Purchase deferred, waiting for approval: " + order.Info?.TransactionID);
+            // The callback is answered now, so the game's shop doesn't wait for it.
+            Debug.LogWarning("ZK IAP--> Purchase deferred, waiting for approval: " + GetProductId(order));
+            ReportResult(GetProductId(order), false);
         }
 
         private void OnProdFetchFail(ProductFetchFailed failed)
         {
+            m_IsFetchingProducts = false;
             Debug.LogError("ZK IAP--> Fetch prod Failed! Reason: " + failed.FailureReason);
             foreach (var product in failed.FailedFetchProducts)
             {
@@ -256,6 +360,9 @@ namespace ZKitSDK
             {
                 Debug.Log("ZK IAP--> Fetched prod " + item);
             }
+            m_IsFetchingProducts = false;
+            // Restores No Ads after a reinstall and brings back purchases that were never confirmed.
+            if (list.Count > 0) controller.FetchPurchases();
         }
 
         private void OnCheckEntitlement(Entitlement entitlement)
@@ -272,31 +379,37 @@ namespace ZKitSDK
 
         void FetchProducts()
         {
+            if (m_IsFetchingProducts) return;
 
-            List<ProductDefinition> initialProductsToFetch = new List<ProductDefinition>();
-
-#if UNITY_IOS
-        // initialProductsToFetch.Add(new(m_Settings.iOS.NoAdsProductID, ProductType.NonConsumable));
-        foreach (var item in m_Settings.iOS.Products)
-        {
-            // Debug.Log("ZK IAP--> Initializing product: " + item.ID + "(" + item.ProductType.ToString() + ")");
-            initialProductsToFetch.Add(new(item.ID, item.ProductType));
-        }
-
-#else
-            // initialProductsToFetch.Add(new(m_Settings.Android.NoAdsProductID, ProductType.NonConsumable));
-            foreach (var item in m_Settings.Android.Products)
+            var platform = ZKit.PlatformSettings;
+            var products = new List<ProductDefinition>();
+            if (platform?.Products != null)
             {
-                // Debug.Log("ZK IAP--> Initializing product: " + item.ID + "(" + item.ProductType.ToString() + ")");
-                initialProductsToFetch.Add(new(item.ID, item.ProductType));
+                foreach (var item in platform.Products)
+                {
+                    if (item != null && !string.IsNullOrEmpty(item.ID) && products.All(p => p.id != item.ID))
+                    {
+                        products.Add(new(item.ID, item.ProductType));
+                    }
+                }
             }
-#endif
-            Debug.Log("ZK IAP-->  Initializing product: " + initialProductsToFetch.Count);
-            controller.FetchProducts(initialProductsToFetch);
-            Debug.Log("ZK IAP-->  FetchProducts Called");
+
+            string noAdsId = platform?.NoAdsProductID;
+            if (!string.IsNullOrEmpty(noAdsId) && products.All(p => p.id != noAdsId))
+            {
+                products.Add(new(noAdsId, ProductType.NonConsumable));
+            }
+
+            if (products.Count == 0)
+            {
+                Debug.LogWarning("ZK IAP--> No product IDs in ZKitSettings");
+                return;
+            }
+
+            Debug.Log("ZK IAP-->  Initializing product: " + products.Count);
+            m_IsFetchingProducts = true;
+            controller.FetchProducts(products);
         }
-
-
 
         bool isFirsttime()
         {
@@ -312,7 +425,7 @@ namespace ZKitSDK
         {
             Debug.Log("ZK IAP--> IAPMANGER initialized");
             isConnected = true;
-
+            FetchProducts();
         }
         public void OnDisconnected(StoreConnectionFailureDescription description)
         {
@@ -323,9 +436,8 @@ namespace ZKitSDK
 
         public void RestorePurchase()
         {
-            m_OnPurchaseCompleted = null;
-            m_PendingProductId = null;
             Debug.Log("ZK IAP--> RestorePurchase");
+            EnsureReady();
             controller.RestoreTransactions(OnRestore);
         }
 
@@ -404,8 +516,6 @@ namespace ZKitSDK
 
         public void OnPurchaseClicked(string productId, OnPurchaseCompleted onPurchaseCompleted)
         {
-            m_OnPurchaseCompleted = null;
-            m_PendingProductId = null;
             if (productId == null)
             {
                 Debug.LogError("ZK IAP--> productId is null");
@@ -426,9 +536,22 @@ namespace ZKitSDK
                 onPurchaseCompleted?.Invoke(false);
                 return;
             }
+
+            var paidOrder = m_LatePurchases.FirstOrDefault(late => GetProductId(late) == productId);
+            if (paidOrder != null)
+            {
+                Debug.Log("ZK IAP--> Already paid, giving it without a new purchase: " + productId);
+                CancelWaitingPurchase();
+                m_OnPurchaseCompleted = onPurchaseCompleted;
+                m_PendingProductId = productId;
+                OnPurchasePending(paidOrder);
+                return;
+            }
+
             if (controller.GetProducts().Count == 0)
             {
                 Debug.LogError("ZK IAP--> No products available for purchase");
+                EnsureReady();
                 onPurchaseCompleted?.Invoke(false);
                 return;
             }
@@ -441,9 +564,20 @@ namespace ZKitSDK
                 return;
             }
 
+            CancelWaitingPurchase();
             m_OnPurchaseCompleted = onPurchaseCompleted;
             m_PendingProductId = productId;
             controller.PurchaseProduct(product);
+        }
+
+        // A purchase from an earlier session can arrive before GameAnalytics and the product prices are ready.
+        private IEnumerator SendAnalyticsWhenReady(Order order)
+        {
+#if ZKIT
+            while (!GameAnalytics.Initialized) yield return null;
+#endif
+            while (!IsReady) yield return null;
+            SendAnalytics(order);
         }
 
         public void SendAnalytics(Order order)
@@ -458,6 +592,7 @@ namespace ZKitSDK
 
             Product product = cartItems.First().Product;
             if (product == null) return;
+            product = controller.GetProductById(product.definition.id) ?? product; // the fetched one has the price
 
             // 2. Extract product details safely
             decimal priceDecimal = product.metadata.localizedPrice;
@@ -500,29 +635,12 @@ namespace ZKitSDK
 
         }
 
-        private void BuyNoAds(string id)
+        private void GrantNoAds(string id)
         {
-            if (Application.platform == RuntimePlatform.IPhonePlayer)
-            {
-                if (id == m_Settings.iOS.NoAdsProductID)
-                {
-                    PlayerPrefs.SetInt(ZkConstants.PremiumUserPref, 1);
-                    PlayerPrefs.Save();
-                    ZKit.DisableAds();
-                }
-                Debug.Log("ZK IAP--> BuyNoAds completed for product ID: " + id);
-            }
-            else if (Application.platform == RuntimePlatform.Android)
-            {
-                if (id == m_Settings.Android.NoAdsProductID)
-                {
-                    Debug.Log("ZK IAP--> ProcessPurchase matches! Settings as PremiumUser!");
-                    PlayerPrefs.SetInt(ZkConstants.PremiumUserPref, 1);
-                    PlayerPrefs.Save();
-                    ZKit.DisableAds();
-                }
-                Debug.Log("ZK IAP--> BuyNoAds completed for product ID: " + id);
-            }
+            PlayerPrefs.SetInt(ZkConstants.PremiumUserPref, 1);
+            PlayerPrefs.Save();
+            ZKit.DisableAds();
+            Debug.Log("ZK IAP--> No Ads granted: " + id);
         }
 
         private int GetLevel()

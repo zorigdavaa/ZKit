@@ -12,7 +12,7 @@ namespace ZKitSDK
     // Public API. Startup lives in ZKit.Initialization.cs.
     public partial class ZKit
     {
-        public const string version = "1.1.0";
+        public const string version = "1.2.0";
         public static bool m_IsDebug = false;
         public static bool m_IsInitialized = false;
         public static ZKitObject m_Instance;
@@ -158,8 +158,8 @@ namespace ZKitSDK
 
         /// <summary>
         /// Gives the player what <paramref name="productId"/> buys and saves it. Return true once it is granted
-        /// (ZKit then confirms the purchase with the store), false if it can't be (the purchase stays unconfirmed and
-        /// the store delivers it again on a later launch).
+        /// (ZKit then confirms the purchase with the store), false if it can't be (the purchase stays unconfirmed;
+        /// the next BuyProduct of that product, or a later launch, calls the handler again without charging).
         /// </summary>
         public delegate bool PurchaseGrantHandler(string productId, string transactionId);
 

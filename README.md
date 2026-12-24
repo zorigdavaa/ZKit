@@ -11,7 +11,7 @@ ZKit бол BlackCandy-ийн Unity мобайл тоглоомуудад зор
 
 CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, In-App Review, FPS event **байхгүй**. Дэлгэрэнгүйг `Assets/ZKit/CHANGELOG.md`-ээс үз.
 
-- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.1.0**, `ZKit.version`)
+- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.2.0**, `ZKit.version`)
 - Namespace `ZKitSDK`, scripting define **`ZKIT`**, цэс **BlackCandy → ZKit**, логийн угтвар `ZK-->`
 - Unity: **6000.0** ба түүнээс дээш (энэ репо 6000.0.84f1 дээр байна)
 - Платформ: Android, iOS
@@ -202,6 +202,7 @@ if (ZKit.IsRewardedAdReady())
 }
 
 // --- Худалдан авалт
+ZKit.SetPurchaseHandler((productId, transactionId) => { GiveProduct(productId); return true; }); // Initialize-ээс өмнө
 ZKit.BuyNoAds(success => { if (success) RefreshShopUI(); });
 ZKit.BuyProduct("com.company.game.coins100", success => { ... });
 ZKit.RestorePurchase();                      // iOS дээр Restore товч заавал байх ёстой (Apple-ийн шаардлага)
@@ -216,7 +217,10 @@ int days = ZKit.GetDaySinceInstall();
 - **Rewarded:** callback зар бүрт яг нэг удаа дуудагдана. Зар бэлэн биш бол шууд `false`. Тоглогч дуустал үзэлгүй хаавал `false`. Товчоо идэвхгүй болгохын тулд `IsRewardedAdReady()`-г ашигла.
 - **Interstitial:** `onSuccess` **үргэлж** дуудагдана: зар хаагдсаны дараа, эсвэл зар бэлэн биш, No Ads худалдаж авсан, SDK бэлэн болоогүй үед шууд.
 - **No Ads:** худалдаж авсны дараа interstitial болон banner зогсоно. Rewarded ажилласаар байна.
-- **Restore:** No Ads-ийг зөвхөн тухайн хэрэглэгч үнэхээр худалдаж авсан бол сэргээнэ.
+- **Restore:** No Ads-ийг зөвхөн тухайн хэрэглэгч үнэхээр худалдаж авсан бол сэргээнэ. Тоглоом дахин суулгасны дараа эхлэхэд автоматаар сэргэнэ (iOS дээр Restore товч мөн хэрэгтэй).
+- **`SetPurchaseHandler`:** шагналыг энд өгөөд хадгалаад `true` буцаа. Гүйлгээ бүрт нэг удаа дуудагдана (No Ads-ээс бусад). Handler тавьсан бол `BuyProduct`-ийн callback дотор шагнал **бүү өг**, зөвхөн дэлгэцээ шинэчил. Handler тавиагүй бол шагналыг callback дотор өгнө.
+- **Тасарсан худалдан авалт:** төлбөр төлөгдсөн ч шагнал өгөхөөс өмнө тоглоом хаагдсан бол дараагийн эхлэлд handler дуудагдана. Handler байхгүй, эсвэл `false` буцаасан бол тоглогч тэр бүтээгдэхүүнийг дахин дарахад дахин төлбөр авахгүйгээр өгнө. Шагнал огт өгөгдөөгүй бол Google Play 3 хоногийн дараа мөнгийг буцаана.
+- **Хүлээгдэж буй төлбөр** (эцэг эхийн зөвшөөрөл г.м.): `BuyProduct` `false` буцаана. Дараа нь төлөгдвөл handler дуудагдана (No Ads автоматаар идэвхжинэ).
 - **`Initialize`-ээс өмнө:** `ShowRewardedVideo`, `BuyNoAds` Editor дээр `true`, төхөөрөмж дээр `false`. `ShowInterstitial` `onSuccess`-ийг шууд дуудна.
 - **LevelPlay асахаас өмнө:** `ShowBanner` дуудсан бол LevelPlay бэлэн болмогц banner гарна.
 - **Editor дээр:** `BuyProduct` үргэлж амжилттай. LevelPlay Editor дээр mock зар үзүүлнэ — **зөвхөн build target Android эсвэл iOS байхад**.
@@ -280,7 +284,7 @@ MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; �
 | → LevelPlay App Key | LevelPlay dashboard → Apps |
 | → Banner / Interstitial / Rewarded Ad Unit ID | LevelPlay dashboard → Ad units (платформ бүрт тусдаа) |
 | → Banner / Interstitial / Rewarded Bid Floor | Заавал биш. Хамгийн бага үнэ (USD), `0` = байхгүй. eCPM өсгөж fill бууруулна — dashboard-ийн өгөгдөл гарсны дараа тохируул |
-| → No Ads Product ID | "Remove ads" бүтээгдэхүүний store ID |
+| → No Ads Product ID | "Remove ads" бүтээгдэхүүний store ID. Автоматаар бүртгэгдэнэ, Products-д нэмэх шаардлагагүй |
 | → Products | Бусад IAP бүтээгдэхүүн (`ZkProduct` asset: *Create → IAP → IAP Product*) |
 | Facebook App ID / Facebook App Client Token | Meta App Dashboard → App settings → Basic (App ID), Advanced (Client token) |
 | Att Usage Description | iOS ATT цонхонд гарах текст (Apple шалгана) |

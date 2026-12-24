@@ -16,7 +16,7 @@ namespace ZKitSDK
     //     │      LevelPlay ──(OnInitFailed)───── ZKitObject (game starts without ads)
     //     │      ZKitObject: waits for UGS to finish + GA remote configs (no timeout),
     //     │                  then A/B tests, then onReady
-    //     └─ Unity Gaming Services ──(success)── IAP
+    //     └─ Unity Gaming Services ──(success or failure)── IAP
     //
     // Each service has an on/off switch in ZKitSettings (UseGameAnalytics, UseFacebook, UseAds, UseIAP). One that is off
     // is skipped, and nothing waits for it.
@@ -244,14 +244,20 @@ namespace ZKitSDK
         {
             Debug.Log("ZK--> UGS init Success");
             IsUgsInitFinished = true;
-            m_IAPManager = GetOrCreateService<ZkIAPManager>("ZkIAPManager");
-            _ = m_IAPManager.Initialize();
+            InitializeIAP();
         }
 
         private static void OnGamingServiceInitializationFailed(string error)
         {
             Debug.Log("ZK--> UGS init Failed " + error);
             IsUgsInitFinished = true;
+            InitializeIAP(); // the store works without UGS
+        }
+
+        private static void InitializeIAP()
+        {
+            m_IAPManager = GetOrCreateService<ZkIAPManager>("ZkIAPManager");
+            _ = m_IAPManager.Initialize();
         }
 
         #endregion

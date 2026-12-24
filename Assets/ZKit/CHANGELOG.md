@@ -1,3 +1,21 @@
+## [1.2.0] - 2026-12-24
+IAP fixes from CandyKit 2.2.0. `SetPurchaseHandler` and the rest of the public API are unchanged.
+### Fixed
+- `BuyNoAds` failed unless No Ads was also added to Products. It is now registered from `NoAdsProductID`. Duplicate and
+  empty entries in Products are skipped.
+- No Ads and other owned non-consumables came back after a reinstall only with the Restore button. Purchases are now
+  fetched on every start.
+- A paid purchase that wasn't given yet (the app was closed, no handler set, the handler returned false) waited for a
+  later launch. Now the next `BuyProduct` of that product also gives it, without charging again.
+- `BuyProduct` got no answer when the payment was waiting for approval. It now returns `false`; if it is paid later, the
+  handler gets it.
+- Started offline, the store never connected until the next launch. It reconnects when the player gets online, returns to
+  the game or uses the shop.
+- IAP didn't start when Unity Gaming Services failed.
+- An exception in the `BuyProduct` callback stopped the purchase from being confirmed.
+- Purchases delivered at start could be reported before GameAnalytics had started, and were lost there.
+- IDs of confirmed consumables are no longer kept, so they can't push a non-consumable out of the granted list (last 100).
+
 ## [1.1.0] - 2026-12-24
 ### Added
 - Each service can be switched off in ZKitSettings: `UseGameAnalytics`, `UseFacebook`, `UseAds`, `UseIAP`. All are on by
