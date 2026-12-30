@@ -10,6 +10,7 @@
     "Unity.Services.Core.Environments",
     "Unity.Services.Core",
     "GameAnalyticsSDK",
+    "TinySauce",
     "Unity.LevelPlay"
   ],
   "includePlatforms": [],

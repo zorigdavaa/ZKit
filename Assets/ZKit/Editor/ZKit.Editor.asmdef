@@ -2,7 +2,8 @@
   "name": "ZKit.Editor",
   "references": [
     "ZKit.Runtime",
-    "GameAnalyticsSDK"
+    "GameAnalyticsSDK",
+    "TinySauce"
   ],
   "includePlatforms": [
     "Editor"
