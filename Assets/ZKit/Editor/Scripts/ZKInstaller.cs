@@ -25,12 +25,12 @@ namespace ZKitSDK.Editor
         // After it, install ad network adapters from Ads Mediation → Network Manager.
         public static List<PackageData> DependencyPackages = new List<PackageData>()
         {
-            new PackageData()
-            {
-                Url = "https://github.com/googlesamples/unity-jar-resolver.git?path=upm",
-                Location = "Packages/com.google.external-dependency-manager",
-                Type = 0,
-            },
+            // new PackageData()
+            // {
+            //     Url = "https://github.com/googlesamples/unity-jar-resolver.git?path=upm",
+            //     Location = "Packages/com.google.external-dependency-manager",
+            //     Type = 0,
+            // },
             new PackageData()
             {
                 Url = "https://github.com/GameAnalytics/GA-SDK-UNITY.git",
