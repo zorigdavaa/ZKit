@@ -35,6 +35,8 @@ namespace ZKitSDK.Editor
             {
                 Url = "https://github.com/GameAnalytics/GA-SDK-UNITY.git",
                 Location = "Packages/com.gameanalytics.sdk",
+                // TinySauce / VoodooSauce bring their own copy in Assets; a second one would clash with it.
+                AssemblyName = "GameAnalyticsSDK",
                 Type = 0,
             },
             new PackageData()
@@ -227,9 +229,13 @@ namespace ZKitSDK.Editor
         public string Url;
         public string Location;
         public int Type; // 0: UPM, 1: .unitypackage
+        // Optional: an assembly of this SDK. If the project already has it from somewhere else, the package isn't added.
+        public string AssemblyName;
         // public string PackageId = "None";
         public bool isUPM => Type == 0;
-        public bool isInstalled => IsValidFolder(Location);
+        public bool isInstalled => IsValidFolder(Location) ||
+            (!string.IsNullOrEmpty(AssemblyName) &&
+             UnityEditor.Compilation.CompilationPipeline.GetAssemblyDefinitionFilePathFromAssemblyName(AssemblyName) != null);
     }
 
     internal sealed class ZKInstallerProgressWindow : EditorWindow

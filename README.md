@@ -11,7 +11,7 @@ ZKit бол BlackCandy-ийн Unity мобайл тоглоомуудад зор
 
 CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, In-App Review, FPS event **байхгүй**. Дэлгэрэнгүйг `Assets/ZKit/CHANGELOG.md`-ээс үз.
 
-- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.0.0**, `ZKit.version`)
+- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.2.0**, `ZKit.version`)
 - Namespace `ZKitSDK`, scripting define **`ZKIT`**, цэс **BlackCandy → ZKit**, логийн угтвар `ZK-->`
 - Unity: **6000.0** ба түүнээс дээш (энэ репо 6000.0.84f1 дээр байна)
 - Платформ: Android, iOS
@@ -202,6 +202,7 @@ if (ZKit.IsRewardedAdReady())
 }
 
 // --- Худалдан авалт
+ZKit.SetPurchaseHandler((productId, transactionId) => { GiveProduct(productId); return true; }); // Initialize-ээс өмнө
 ZKit.BuyNoAds(success => { if (success) RefreshShopUI(); });
 ZKit.BuyProduct("com.company.game.coins100", success => { ... });
 ZKit.RestorePurchase();                      // iOS дээр Restore товч заавал байх ёстой (Apple-ийн шаардлага)
@@ -216,7 +217,10 @@ int days = ZKit.GetDaySinceInstall();
 - **Rewarded:** callback зар бүрт яг нэг удаа дуудагдана. Зар бэлэн биш бол шууд `false`. Тоглогч дуустал үзэлгүй хаавал `false`. Товчоо идэвхгүй болгохын тулд `IsRewardedAdReady()`-г ашигла.
 - **Interstitial:** `onSuccess` **үргэлж** дуудагдана: зар хаагдсаны дараа, эсвэл зар бэлэн биш, No Ads худалдаж авсан, SDK бэлэн болоогүй үед шууд.
 - **No Ads:** худалдаж авсны дараа interstitial болон banner зогсоно. Rewarded ажилласаар байна.
-- **Restore:** No Ads-ийг зөвхөн тухайн хэрэглэгч үнэхээр худалдаж авсан бол сэргээнэ.
+- **Restore:** No Ads-ийг зөвхөн тухайн хэрэглэгч үнэхээр худалдаж авсан бол сэргээнэ. Тоглоом дахин суулгасны дараа эхлэхэд автоматаар сэргэнэ (iOS дээр Restore товч мөн хэрэгтэй).
+- **`SetPurchaseHandler`:** шагналыг энд өгөөд хадгалаад `true` буцаа. Гүйлгээ бүрт нэг удаа дуудагдана (No Ads-ээс бусад). Handler тавьсан бол `BuyProduct`-ийн callback дотор шагнал **бүү өг**, зөвхөн дэлгэцээ шинэчил. Handler тавиагүй бол шагналыг callback дотор өгнө.
+- **Тасарсан худалдан авалт:** төлбөр төлөгдсөн ч шагнал өгөхөөс өмнө тоглоом хаагдсан бол дараагийн эхлэлд handler дуудагдана. Handler байхгүй, эсвэл `false` буцаасан бол тоглогч тэр бүтээгдэхүүнийг дахин дарахад дахин төлбөр авахгүйгээр өгнө. Шагнал огт өгөгдөөгүй бол Google Play 3 хоногийн дараа мөнгийг буцаана.
+- **Хүлээгдэж буй төлбөр** (эцэг эхийн зөвшөөрөл г.м.): `BuyProduct` `false` буцаана. Дараа нь төлөгдвөл handler дуудагдана (No Ads автоматаар идэвхжинэ).
 - **`Initialize`-ээс өмнө:** `ShowRewardedVideo`, `BuyNoAds` Editor дээр `true`, төхөөрөмж дээр `false`. `ShowInterstitial` `onSuccess`-ийг шууд дуудна.
 - **LevelPlay асахаас өмнө:** `ShowBanner` дуудсан бол LevelPlay бэлэн болмогц banner гарна.
 - **Editor дээр:** `BuyProduct` үргэлж амжилттай. LevelPlay Editor дээр mock зар үзүүлнэ — **зөвхөн build target Android эсвэл iOS байхад**.
@@ -274,12 +278,13 @@ MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; �
 
 | Талбар | Хаанаас авах |
 |---|---|
+| Use Game Analytics / Use Facebook / Use Ads / Use IAP | ZKit аль үйлчилгээг асаахыг сонгоно. Анхдагчаар бүгд асаалттай ([3.4](#34-үйлчилгээг-сонгож-асаах)-г үз) |
 | Use Level Play Placements | Тоглоомын placement нэрүүдийг LevelPlay dashboard-д үүсгэсэн бол асаа (placement capping). Banner-т `Banner` нэртэй placement хэрэгтэй. Үгүй бол унтраалттай үлдээ |
 | **Android / iOS** → GameAnalytics Game Key + Secret | GameAnalytics тоглоомын тохиргоо |
 | → LevelPlay App Key | LevelPlay dashboard → Apps |
 | → Banner / Interstitial / Rewarded Ad Unit ID | LevelPlay dashboard → Ad units (платформ бүрт тусдаа) |
 | → Banner / Interstitial / Rewarded Bid Floor | Заавал биш. Хамгийн бага үнэ (USD), `0` = байхгүй. eCPM өсгөж fill бууруулна — dashboard-ийн өгөгдөл гарсны дараа тохируул |
-| → No Ads Product ID | "Remove ads" бүтээгдэхүүний store ID |
+| → No Ads Product ID | "Remove ads" бүтээгдэхүүний store ID. Автоматаар бүртгэгдэнэ, Products-д нэмэх шаардлагагүй |
 | → Products | Бусад IAP бүтээгдэхүүн (`ZkProduct` asset: *Create → IAP → IAP Product*) |
 | Facebook App ID / Facebook App Client Token | Meta App Dashboard → App settings → Basic (App ID), Advanced (Client token) |
 | Att Usage Description | iOS ATT цонхонд гарах текст (Apple шалгана) |
@@ -297,6 +302,25 @@ MyAbTests tests = ZKit.GetAbTest<MyAbTests>();      // эсвэл ZKit.AbTest; �
 - **iOS:** CocoaPods ашигладаг тул `.xcworkspace`-ийг нээнэ. `NSUserTrackingUsageDescription` Info.plist-д автоматаар нэмэгдэнэ. `SKAdNetworkItems` байгаа эсэхийг шалга.
 - Гаргахаасаа өмнө `isDebug: true`-гээр Development build хийж, **LevelPlay Test Suite**-ээр бүх network ажиллаж байгааг шалга. Release build-д `isDebug: false` байх ёстой.
 - GDPR/CCPA consent ZKit-д ороогүй. Шаардлагатай бол `LevelPlayPrivacySettings`-ийг `ZKit.Initialize`-ээс өмнө тоглоомын кодонд тохируул.
+
+### 3.4 Үйлчилгээг сонгож асаах
+
+**ZKit Settings** дээрх дөрвөн сонголтоор үйлчилгээ бүрийг тусад нь унтрааж болно. Унтраасан үйлчилгээ асахгүй, `OnReady` түүнийг хүлээхгүй. Тоглоомын кодыг өөрчлөх шаардлагагүй — дуудлагууд аюулгүй хэвээр.
+
+| Сонголт | Унтраавал |
+|---|---|
+| Use Game Analytics | ZKit GameAnalytics-ийг асаахгүй, remote config хүлээхгүй. ZKit-ийн event-үүд илгээгдсээр байна (өөр SDK асаасан бол хүрнэ) |
+| Use Facebook | ZKit Facebook SDK-г асаахгүй |
+| Use Ads | LevelPlay асахгүй. `ShowInterstitial` шууд үргэлжилнэ, `ShowRewardedVideo` `false`, `GetBannerAdHeight` `0` |
+| Use IAP | Unity Gaming Services болон дэлгүүр асахгүй. `BuyProduct` үргэлж `false` |
+
+Код дотроос: `ZKit.UseGameAnalytics`, `ZKit.UseFacebook`, `ZKit.UseAds`, `ZKit.UseIAP`.
+
+**TinySauce / VoodooSauce-той хамт:** эдгээр нь GameAnalytics, Facebook-ийг өөрсдөө асаадаг тул **Use Game Analytics**, **Use Facebook**-ийг унтраа. Зөвхөн худалдан авалт хэрэгтэй бол **Use Ads**-ийг ч унтраагаад зөвхөн **Use IAP**-ийг үлдээ.
+
+- GameAnalytics-ийг унтраасан бол A/B тестийн утга бэлэн болсон эсэхийг ZKit шалгахгүй.
+- iOS-ийн ATT цонх зөвхөн GameAnalytics, Facebook, зар **гурвуулаа** унтраалттай үед гарахгүй.
+- Унтраасан ч SDK-ийн файлууд build-д орсоор байна.
 
 ---
 

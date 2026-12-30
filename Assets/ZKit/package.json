@@ -1,6 +1,6 @@
 {
   "name": "io.blackcandy.zkit",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "displayName": "ZKit",
   "description": "ZKit publishing framework: LevelPlay ads, GameAnalytics, A/B tests and Unity IAP.",
   "unity": "6000.0",
