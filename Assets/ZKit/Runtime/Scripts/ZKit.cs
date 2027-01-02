@@ -12,7 +12,7 @@ namespace ZKitSDK
     // Public API. Startup lives in ZKit.Initialization.cs.
     public partial class ZKit
     {
-        public const string version = "1.2.0";
+        public const string version = "1.2.1";
         public static bool m_IsDebug = false;
         public static bool m_IsInitialized = false;
         public static ZKitObject m_Instance;

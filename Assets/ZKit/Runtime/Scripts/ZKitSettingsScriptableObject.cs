@@ -31,6 +31,10 @@ namespace ZKitSDK
                  "Turn on only when every placement name the game uses is created in the LevelPlay dashboard. " +
                  "Placement names always go to GameAnalytics ad events either way.")]
         public bool UseLevelPlayPlacements = false;
+        [Tooltip("Android only. On: the banner stays above the system navigation bar and display cutouts. " +
+                 "Off: it sits on the bottom edge of the screen. Turn off in fullscreen games: LevelPlay can keep the " +
+                 "space of the navigation bar (48 dp) free even while the bar is hidden.")]
+        public bool BannerRespectSafeArea = true;
         [Space]
         public ZkSettingsType Android;
         public ZkSettingsType iOS;

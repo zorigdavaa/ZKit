@@ -1,3 +1,8 @@
+## [1.2.1] - 2027-01-02
+### Added
+- `BannerRespectSafeArea` in ZKitSettings (Android only, on by default, so existing games don't change). Turn it off in
+  fullscreen games where the banner floats above the bottom edge, over the space of the hidden navigation bar.
+
 ## [1.2.0] - 2026-12-24
 IAP fixes from CandyKit 2.2.0. `SetPurchaseHandler` and the rest of the public API are unchanged.
 ### Fixed

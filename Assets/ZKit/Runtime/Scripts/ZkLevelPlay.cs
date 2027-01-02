@@ -25,6 +25,7 @@ namespace ZKitSDK
         private string interstitialAdUnitId;
         private string rewardedVideoAdUnitId;
         private bool m_UsePlacements;
+        private bool m_BannerRespectSafeArea = true;
         private double m_BannerBidFloor;
         private double m_InterstitialBidFloor;
         private double m_RewardedBidFloor;
@@ -70,6 +71,7 @@ namespace ZKitSDK
             m_InterstitialBidFloor = platform.InterstitialBidFloor;
             m_RewardedBidFloor = platform.RewardedBidFloor;
             m_UsePlacements = settings != null && settings.UseLevelPlayPlacements;
+            m_BannerRespectSafeArea = settings == null || settings.BannerRespectSafeArea;
 
             CreateInterstitialAd();
             CreateRewardedAd();
@@ -177,8 +179,8 @@ namespace ZKitSDK
             config.SetPosition(LevelPlayBannerPosition.BottomCenter);
             // Load hidden; ShowBanner decides when it is visible. LevelPlay refreshes it after that.
             config.SetDisplayOnLoad(false);
-            // Keep the banner clear of the notch / home indicator.
-            config.SetRespectSafeArea(true);
+            // Android only: keep the banner clear of the navigation bar and display cutouts.
+            config.SetRespectSafeArea(m_BannerRespectSafeArea);
             if (m_UsePlacements)
             {
                 // Needs a "Banner" placement in the LevelPlay dashboard, like every other placement.

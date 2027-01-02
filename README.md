@@ -11,7 +11,7 @@ ZKit бол BlackCandy-ийн Unity мобайл тоглоомуудад зор
 
 CandyKit-ээс ялгаа: Tenjin, AppLovin MAX, Firebase, In-App Review, FPS event **байхгүй**. Дэлгэрэнгүйг `Assets/ZKit/CHANGELOG.md`-ээс үз.
 
-- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.2.0**, `ZKit.version`)
+- Package нэр: `io.blackcandy.zkit` (одоогийн хувилбар **1.2.1**, `ZKit.version`)
 - Namespace `ZKitSDK`, scripting define **`ZKIT`**, цэс **BlackCandy → ZKit**, логийн угтвар `ZK-->`
 - Unity: **6000.0** ба түүнээс дээш (энэ репо 6000.0.84f1 дээр байна)
 - Платформ: Android, iOS
